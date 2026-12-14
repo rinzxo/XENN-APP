@@ -1,0 +1,84 @@
+- [x] Perbaiki Free Nokos: saring nomor provider rusak per baris, normalisasi format nomor/SMS, status stok kosong tanpa pesan validasi mentah dan tombol coba lagi; 15 tes lulus dan uji HP/desktop memverifikasi data asli rusak, percobaan ulang, pilihan nomor/SMS contoh serta penolakan non-Reseller tanpa fallback. Provider saat pengecekan hanya mengirim satu nomor tidak valid.
+- [x] Tambah pembuka situs asal untuk Suntik, NF V2 dan Cookie V2; pembuka Suntik dan kegagalan pesanan (530) teruji di HP/desktop dengan respons contoh, tidak mengirim ulang otomatis atau menandai gagal sebagai sukses.
+- [ ] Verifikasi Suntik sampai pesanan berhasil dari sesi pengguna: pengguna mengatakan situs langsung aman; sesi tertanam masih gagal 530 dan hosting tidak tersedia untuk diperiksa. Pembuka langsung tersedia; pengujian nyata membutuhkan sesi pengguna di situs asal.
+- [x] Kurangi beban lonjakan pengguna: layanan tersembunyi tidak lagi dimuat otomatis, permintaan baca bersamaan digabung per sesi, polling berhenti saat tersembunyi/offline, pembacaan profil diparalelkan setelah sinkronisasi pembayaran. 9 tes lulus; uji beranda dengan respons contoh turun dari 10 ke 2 permintaan awal, Top Up/Jaspay terverifikasi di 360/1280. Statistik saat ini tidak tersedia; ketahanan lonjakan produksi belum diuji.
+- [x] Tambah isi stok Link massal di dashboard admin, satu HTTPS per baris hingga 1.000; 4 tes lulus, alur admin uji memverifikasi 2 link terkirim bersama, pesan sukses, form bersih dan penolakan non-HTTPS. Satu stok contoh yang sempat dibuat saat uji beserta auditnya sudah dihapus; notifikasi restock percobaan tidak dapat ditarik.
+- [x] Perbaiki tautan email dan hasil NF di APK; 9 tes web + 19 tes Android lulus, klik email asli/cadangan dan NF PC/Android/TV diuji di browser 360/1280 dengan respons contoh. APK v5.3 (209) terverifikasi bertanda tangan sama tersedia di Files; TXT/saluran tetap lulus uji.
+- [ ] Pasang APK v5.3 dan uji tautan email/NF di HP fisik: menunggu pengguna; perubahan inbox web perlu Publish.
+- [x] Perbaiki unduh TXT dan buka saluran di APK melalui pilihan Simpan File Android dan pembuka WhatsApp; 6 tes web + 15 tes aturan Kotlin lulus, unduhan browser nyata dan jalur Android dengan pengganti penghubung teruji.
+- [x] APK v5.2 (208) tersedia di Files, termasuk perbaikan unduh TXT dan saluran; 16 tes Android lulus, paket/tanda tangan/zipalign valid dan sertifikat cocok dengan APK v5.1.
+- [x] Uji TXT/saluran di perangkat fisik: pengguna mengonfirmasi keduanya bisa pada APK v5.2.
+- [x] Buka Referral tanpa langganan, pilihan awal dan badge utuh; tambah stok Link ke admin, Library/TXT/API; sesuaikan liquid glass rekaman; audit Developer dan dokumentasi katalog dinamis. 32 tes + HP/desktop; pembayaran/bot Telegram nyata belum diuji.
+- [x] Ganti sandi akun admin yang diminta melalui akses terverifikasi, tanpa menyimpan sandi di kode. Login sandi baru berhasil.
+- [x] Tampilkan pilihan Member Biasa/Kreator Preset sebelum dashboard Referral, tombol Ganti Jenis, dan rapikan centang biru tanpa terpotong; uji HP/desktop.
+- [x] Hapus Creator Market dan ganti dengan Referral: member Rp1.000/kreator Rp2.000 saat langganan pertama dan setiap perpanjangan undangan, pengajuan kreator + moderasi admin, badge biru, trial semua akses 7 hari, saldo dan penarikan, Syarat & Ketentuan, UI monokrom biru beranimasi serta pengujian tombol/aturan. Implementasi selesai; transaksi nyata tetap tercatat terpisah.
+- [ ] Uji komisi dan penarikan referral dengan langganan berbayar nyata: menunggu transaksi pengguna; tidak membuat pembayaran atau saldo palsu.
+- [x] Sesuaikan form Jaspay: pilih mode sebelum checkout, akun sendiri email+sandi, akun baru hanya sandi; katalog asli dan bulk diuji pada ponsel, QRIS/saldo memakai opsi konsisten, 12 tes lulus tanpa transaksi berbayar atau perubahan pesanan lama.
+- [x] Sesuaikan konfirmasi buat ulang API key dengan popup toko, hapus petunjuk kode pemulihan dari dokumentasi, dan lengkapi logo setiap produk Jaspay: 13 logo asli + ikon Basic Creator/Ready Stok, tampilan HP/desktop dan batal/Escape terverifikasi; 3 tes Jaspay lulus tanpa mengganti key pelanggan.
+- [x] Hubungkan Jaspay melalui koneksi aman; katalog asli 15 produk terbaca lewat aplikasi tanpa pembelian, 3 tes keamanan lulus.
+- [x] Tampilkan Base URL resmi di dokumentasi Developer dan tombol kembali Home; diuji di ponsel 360px tanpa overflow.
+- [x] Aktifkan pembelian/hasil Jaspay dengan pilihan QRIS/Saldo Xensyisme dan pemetaan kepemilikan order; pelanggan telah mengonfirmasi pesanan berhasil.
+- [x] Tambah katalog Free Nokos Xen: pilihan negara/nomor, SMS publik, API asli, uji data dan tampilan HP/desktop tanpa mengubah UI toko.
+- [x] Tambah jalur cadangan saat adapter gagal dan tombol Coba lagi; browser membaca negara, nomor, dan SMS asli; non-Reseller tetap ditolak tanpa jalur cadangan.
+- [ ] Uji Free Nokos Xen dari katalog dengan sesi Reseller asli: memerlukan sesi pelanggan Reseller yang diizinkan; API provider asli dan penolakan non-Reseller terverifikasi, tampilan memakai respons data publik.
+- [x] Ganti logo Xensyisme dengan gambar kiriman dan tulisan dengan video berulang; pemutaran ulang dan tampilan ponsel/admin terverifikasi.
+- [x] Ganti pembayaran baru ke Kasera; pertahankan pemeriksaan pesanan PayinAja lama.
+- [x] Tambah jumlah +/- dan pemberitahuan minimal total Rp1.000 tanpa mengubah desain asli.
+- [x] Reservasi dan pengiriman stok bulk atomik; hasil via TXT di Library.
+- [x] Izinkan harga satuan kecil; validasi total transaksi dan uji aturan/stok/download.
+- [x] Hubungkan API key Kasera; QRIS Rp1.000 berhasil dibuat lewat toko, status belum dibayar tetap pending.
+- [ ] Verifikasi pembayaran nyata sampai Library: menunggu pembayaran pembeli; finalisasi dan TXT telah diuji dengan data dummy.
+- [x] Tambah Xensyisme Ai mengambang dengan percakapan sesi tanpa penyimpanan.
+- [x] Tambah menu CS Admin Telegram dan pengelolaan kontak CS di dashboard admin.
+- [x] Rapikan ikon AI, animasi pembuka, dan jendela chat ringkas; menu Profil tetap bisa ditekan di HP dan desktop.
+- [ ] Uji simpan kontak CS lewat akun admin sampai pelanggan: menunggu akun admin yang diizinkan; panduan AI dan pengalihan kendala sudah diuji.
+- [x] Tambah menu Tools dan NF Converter cookie-to-token, ikon SVG dan warna menyatu; menu, persetujuan, respons invalid langsung, serta hasil simulasi diuji di HP/desktop.
+- [x] Tambah Auto Gen NF sebagai tautan SVG di Tools; tidak membypass proteksi layanan.
+- [x] Tambah kartu NF XEN / Create dan tampilan situs asal di toko dengan pemeriksaan akses Reseller, tanpa mengubah CAPTCHA atau limit.
+- [x] NF XEN pakai UI toko; hanya CAPTCHA yang tampil, diselesaikan pengguna manual.
+- [ ] Verifikasi Create NF XEN sampai link keluar (butuh CAPTCHA diselesaikan manusia di link publik).
+- [ ] Verifikasi token Netflix nyata: memerlukan cookie akun milik pengguna; tidak memakai cookie dari lampiran untuk pengujian.- [x] API key Reseller + saldo (top up QRIS) + dokumentasi/S&K di /docs; request ditolak jika belum/habis Reseller; Tools & Panduan dikunci untuk user free.
+- [ ] Uji top up saldo nyata dan pembelian API dengan saldo terisi: menunggu pembayaran QRIS asli.
+- [x] Tombol uji request API key di Developer memakai GET saldo asli tanpa pembelian; penolakan key asli dan tampilan sukses contoh diverifikasi.
+- [ ] Verifikasi tombol uji API dengan API key Reseller asli: menunggu sesi pelanggan Reseller yang diizinkan; sukses saat ini diuji dengan respons contoh.
+- [x] Tambah EmailQu dan Outlook Reader di Tools, inbox/kode, persetujuan Outlook tanpa simpan kredensial, uji akses dan alamat contoh.
+- [x] Tambah karakter AI Talk, panduan semua fitur, saran menu yang tetap mengikuti batas Reseller, mikrofon dan penghentian panggilan; tampilan dan 10 tes lulus.
+- [ ] Verifikasi percakapan suara AI Talk: terhalang lingkungan preview yang tidak mendukung pemuatan relay WebSocket (ssrLoadModule tidak tersedia); panggilan gagal sebelum layanan AI tersambung, deployment publik belum diuji.
+
+- [x] Ganti kode akses dengan langganan (price list + harga promo), Create Trial Akses di admin, trial hanya Alight Motion maks 10 akun/hari (reset 00.00 WIB), tombol paksa berlangganan; aturan diuji di database.
+- [ ] Uji pembayaran langganan nyata sampai aktif: menunggu pembayaran QRIS asli.
+- [x] Login/daftar Google (/masuk), profil lengkap + foto bebas, gift langganan admin, owner lifetime, AI bottom sheet, animasi katalog saat scroll.
+- [ ] Uji login Google asli sampai profil: butuh akun Google manusia; di APK mandiri Google bisa menolak login dalam WebView.
+- [x] Pindahkan DNS domain xensyismesupply.web.id dari IDwebhost ke Cloudflare: nameserver pablo & poppy aktif, delegasi ok, record A/TXT @ dan www terpasang.
+- [x] Sambungkan domain ke web Xensyisme: xensyismesupply.web.id Active dan jadi alamat utama, www tersambung dan mengarah ke alamat utama; sertifikat https terbit.
+- [x] Siapkan email notify.xensyismesupply.web.id: pengirim "Xensyisme Notifikasi", logo, dan kode verifikasi tanpa link untuk daftar/lupa sandi.
+- [ ] Aktivasi dan uji kirim kode nyata: menunggu verifikasi DNS email selesai dan versi terbaru dipublish; pantau More → Emails.
+- [x] Pulihkan beranda/katalog premium dan navigasi sebelumnya; PPOB tambahan dengan pilihan ML, Free Fire, game lainnya, pulsa/kuota; 23 item katalog asli, Library dan pilihan top up terverifikasi pada HP/desktop tanpa error halaman.
+- [x] Siapkan katalog/pesanan Kios Mitu server-side, QRIS dan klaim fulfillment satu kali; tes harga +3%, minimal Rp1.000, pembulatan Rp100 lulus.
+- [x] Katalog provider H2H asli terhubung: 52 kategori; pilihan game/operator dan nominal asli terbaca.
+- [ ] Uji pembayaran PPOB nyata: menunggu pembayaran QRIS pengguna, tanpa memotong saldo untuk pengujian.
+- [x] Buat AAB v4 bertanda tangan memakai kunci pembaruan yang sama; paket dan tanda tangan valid. Belum diuji pada perangkat fisik; persetujuan Play Store tidak dijamin.
+- [x] Buka Top Up langsung dengan animasi singkat, gambar game/operator, dan warna menyatu tanpa mengubah katalog premium.
+- [x] Pulihkan Langganan di Profil dan alamat Developer ke domain sendiri.
+- [x] Tambah maintenance per fitur di pengaturan admin dan penolakan akses server.
+- [x] Buat AAB versi baru dengan kunci yang sama; jelaskan stok tetap melalui web admin.
+- [x] Lengkapi gambar seluruh produk Top Up/Pulsa/Kuota/PPOB: 52/52 gambar termuat pada HP/desktop, nominal asli dan foto detail terverifikasi, 47 tes pemetaan lulus.
+- [x] Siapkan AAB v4.2 (204) bertanda tangan dengan kunci pembaruan yang sama; validasi paket/tanda tangan lulus, file siap dikirim. Perubahan web masih perlu Publish; belum diuji di HP fisik.
+- [x] Perbaiki susunan paket/harga pada popup Berlangganan Home; 3 paket terbaca horizontal tanpa overflow pada 360x635 dan desktop, Home/Profil terverifikasi tanpa error; harga/pembayaran tidak berubah.
+- [x] Buat AAB v4.3 (205) dengan kunci pembaruan yang sama; paket/tanda tangan valid dan file siap dikirim. Perbaikan web perlu Publish; belum diuji di HP fisik.
+- [x] Pengguna memilih mempertahankan Kasera QRIS; pembayaran produk lain tidak diubah.
+- [x] Siapkan Capacitor/Kotlin Android, domain resmi saja, package lama dan logo baru tanpa merombak website.
+- [x] Siapkan Play prepaid subscription, verifikasi server, ownership, RTDN dan entitlement pada backend yang sama; aktivasi menunggu Play Console.
+- [x] Uji aturan keamanan, database rollback, build signed Android dan validasi APK/AAB; sertakan source/panduan. Belum diuji di perangkat fisik.
+- [ ] Uji pembelian/restore/RTDN nyata melalui Play internal testing: memerlukan konfigurasi Play Console dan kredensial verifikasi.
+
+- [x] Sesuaikan keterangan langganan Android, tambah Saldo Anda di Profil, isi saldo QRIS dan pembelian PPOB dengan saldo; refund harga jual penuh satu kali saat gagal terkonfirmasi. 26 tes lulus, termasuk 7 tes database saldo/refund/konkurensi; data uji dibersihkan. Tampilan dan pembacaan saldo/riwayat asli terverifikasi 360x635 dan 1280x1800; pembayaran H2H berbayar masih menunggu pembayaran pengguna.
+- [x] Kunci jenis referral Kreator Preset agar tidak bisa dikembalikan ke Member Biasa: pilihan disimpan server-side di akun referral, tombol Ganti Jenis hanya muncul untuk Member, badge "tidak dapat diubah" pada dashboard kreator, S&K diperbarui; 9 tes lulus dan uji browser HP mengonfirmasi pilihan kreator tetap setelah muat ulang.
+
+- [x] Auto Create di sebelah Jaspay; NF V1/V2, Free Nokos dipindahkan; Auto Gen NF di Tools dihapus; Developer Jaspay/Auto Create ditutup. 33 tes dan tombol HP/desktop lulus; hasil generator nyata belum diuji.
+- [ ] Integrasi langsung Suntik Xen: menunggu isi/dokumentasi layanan SMM gratis dan Cookie Convert V2 yang bisa dibaca; situs saat diperiksa menampilkan pemeriksaan keamanan. Tautan resmi disiapkan tanpa mengirim data pelanggan.
+- [x] Cookie Convert V2 di Tools membuka halaman layanan eksternal; tombol buka/tutup diuji di HP/desktop. Browser situs asal hanya menampilkan pemeriksaan keamanan.
+- [x] Perbaiki pengiriman sesi NF dan Tools lain yang kehilangan sesi. 17 tes lulus; iframe NF dan 3 Tools diuji HP/desktop dengan respons uji. Owner lifetime terkonfirmasi aktif; uji langsung memakai sesi owner belum tersedia.
+- [ ] Verifikasi NF V2 nyata: pemeriksaan awal dipisahkan dari daftar negara, respons gangguan menjadi JSON, pilihan Acak/CAPTCHA tetap terbuka dan tombol Coba lagi tersedia; 44 tes serta alur HP dengan pelanggan uji berlangganan lulus. Generate nyata tetap menunggu CAPTCHA manual dan provider yang saat diperiksa masih menolak server (429). SMM masih menunggu kontrak endpoint.
+- [x] Sambungkan NF V2 seperti V1: negara live, CAPTCHA manual, satu hasil generator dari comdev, tanpa generator lama; uji parser, gate sesi, dan tampilan 360/1280 dengan respons uji lulus. Hasil generator nyata belum terverifikasi.
+- [x] Link saluran WhatsApp baru dipasang di menu Panduan (channel_links aktif); popup "Ikuti Saluran" milik situs target tetap tidak bisa diganti linknya dari Xensyisme.

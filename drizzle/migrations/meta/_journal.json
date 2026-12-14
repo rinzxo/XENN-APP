@@ -1,0 +1,202 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793723356490,
+      "tag": "0000_xensyisme_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794047566239,
+      "tag": "0001_kasera_bulk_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794230537322,
+      "tag": "0002_reseller_api_balance",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794231932027,
+      "tag": "0003_api_key_encrypted",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794315495072,
+      "tag": "0004_drop_media_public_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794318014765,
+      "tag": "0005_push_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794402838719,
+      "tag": "0006_subscriptions_and_trials",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794499522128,
+      "tag": "0007_customer_google_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794504097374,
+      "tag": "0008_login_pairs",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795256966519,
+      "tag": "0009_ppob_catalog_and_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795262476382,
+      "tag": "0010_ppob_product_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795406023571,
+      "tag": "0011_google_play_prepaid",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795408871766,
+      "tag": "0012_ppob_wallet_refunds",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795409020877,
+      "tag": "0013_ppob_claim_reference_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795409048677,
+      "tag": "0014_ppob_ledger_kinds",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795627475747,
+      "tag": "0015_jaspay_orders_and_wallet",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795627857779,
+      "tag": "0016_jaspay_qris_support",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795953329313,
+      "tag": "0017_create_creator_market",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795953353857,
+      "tag": "0018_fix_creator_market_refund_reversal",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795953433062,
+      "tag": "0019_creator_market_order_creation",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795953762206,
+      "tag": "0020_creator_market_late_paid_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795955431679,
+      "tag": "0021_create_referral_creator_program",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795955643607,
+      "tag": "0022_fix_referral_code_generator",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795956030405,
+      "tag": "0023_referral_signup_bonus",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797090874009,
+      "tag": "0024_open_referral_and_encrypted_stock_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797092112459,
+      "tag": "0025_lock_referral_creator_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797092136994,
+      "tag": "0026_referral_set_mode_allow_same_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797105040691,
+      "tag": "0027_product_stock_summary",
+      "breakpoints": true
+    }
+  ]
+}

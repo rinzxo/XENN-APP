@@ -1,0 +1,36 @@
+CREATE TABLE public.google_play_entitlements (customer_id uuid PRIMARY KEY REFERENCES public.customers(id), account_id text UNIQUE NOT NULL, membership_id uuid REFERENCES public.reseller_memberships(id), expires_at timestamptz, status text NOT NULL DEFAULT 'inactive' CHECK(status IN ('active','inactive')), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT ALL ON public.google_play_entitlements TO service_role;
+REVOKE ALL ON public.google_play_entitlements FROM anon,authenticated;
+ALTER TABLE public.google_play_entitlements ENABLE ROW LEVEL SECURITY;
+CREATE TABLE public.google_play_purchases (token_hash text PRIMARY KEY,customer_id uuid NOT NULL REFERENCES public.customers(id),encrypted_token text NOT NULL,product_id text NOT NULL CHECK(product_id='xensy_reseller'),base_plan_id text NOT NULL CHECK(base_plan_id IN ('reseller-monthly','reseller-quarterly','reseller-yearly')),linked_token_hash text,state text NOT NULL,expires_at timestamptz NOT NULL,active boolean NOT NULL,observed_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
+GRANT ALL ON public.google_play_purchases TO service_role;
+REVOKE ALL ON public.google_play_purchases FROM anon,authenticated;
+ALTER TABLE public.google_play_purchases ENABLE ROW LEVEL SECURITY;
+CREATE INDEX ON public.google_play_purchases(customer_id);
+CREATE TABLE public.google_play_purchase_history (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),event_key text UNIQUE NOT NULL,token_hash text NOT NULL REFERENCES public.google_play_purchases(token_hash),customer_id uuid NOT NULL REFERENCES public.customers(id),state text NOT NULL,expires_at timestamptz NOT NULL,source text NOT NULL CHECK(source IN ('verify','restore','rtdn','sync')),created_at timestamptz NOT NULL DEFAULT now());
+GRANT ALL ON public.google_play_purchase_history TO service_role;
+REVOKE ALL ON public.google_play_purchase_history FROM anon,authenticated;
+ALTER TABLE public.google_play_purchase_history ENABLE ROW LEVEL SECURITY;
+CREATE OR REPLACE FUNCTION public.sync_google_play_purchase(_customer uuid,_account text,_hash text,_encrypted text,_plan text,_linked text,_state text,_expiry timestamptz,_active boolean,_observed timestamptz,_event text,_source text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE e public.google_play_entitlements; p public.google_play_purchases; max_exp timestamptz; mid uuid;
+BEGIN
+PERFORM pg_advisory_xact_lock(hashtext('google-play-owner:'||_customer::text));
+PERFORM pg_advisory_xact_lock(hashtext('google-play-token:'||_hash));
+SELECT * INTO e FROM public.google_play_entitlements WHERE customer_id=_customer FOR UPDATE;
+IF NOT FOUND OR e.account_id<>_account THEN RAISE EXCEPTION 'PURCHASE_OWNER_MISMATCH'; END IF;
+SELECT * INTO p FROM public.google_play_purchases WHERE token_hash=_hash FOR UPDATE;
+IF FOUND AND p.customer_id<>_customer THEN RAISE EXCEPTION 'PURCHASE_OWNER_MISMATCH'; END IF;
+IF _linked IS NOT NULL AND EXISTS(SELECT 1 FROM public.google_play_purchases WHERE token_hash=_linked AND customer_id<>_customer) THEN RAISE EXCEPTION 'PURCHASE_OWNER_MISMATCH'; END IF;
+IF p.observed_at IS NOT NULL AND p.observed_at>_observed THEN RETURN false; END IF;
+INSERT INTO public.google_play_purchases(token_hash,customer_id,encrypted_token,product_id,base_plan_id,linked_token_hash,state,expires_at,active,observed_at) VALUES(_hash,_customer,_encrypted,'xensy_reseller',_plan,_linked,_state,_expiry,_active,_observed) ON CONFLICT(token_hash) DO UPDATE SET state=_state,expires_at=_expiry,active=_active,base_plan_id=_plan,linked_token_hash=_linked,observed_at=_observed,updated_at=now();
+IF _linked IS NOT NULL THEN UPDATE public.google_play_purchases SET active=false,updated_at=now() WHERE token_hash=_linked AND customer_id=_customer; END IF;
+INSERT INTO public.google_play_purchase_history(event_key,token_hash,customer_id,state,expires_at,source) VALUES(_event,_hash,_customer,_state,_expiry,_source) ON CONFLICT(event_key) DO NOTHING;
+SELECT max(g.expires_at) INTO max_exp FROM public.google_play_purchases g WHERE g.customer_id=_customer AND g.active AND g.expires_at>now() AND NOT EXISTS(SELECT 1 FROM public.google_play_purchases newer WHERE newer.linked_token_hash=g.token_hash);
+mid:=e.membership_id;
+IF mid IS NULL AND max_exp IS NOT NULL THEN INSERT INTO public.reseller_memberships(customer_id,plan_name_snapshot,duration_days,source,status,expires_at) VALUES(_customer,'Google Play Reseller',NULL,'google_play','active',max_exp) RETURNING id INTO mid; END IF;
+IF mid IS NOT NULL THEN UPDATE public.reseller_memberships SET expires_at=coalesce(max_exp,_expiry),status=CASE WHEN max_exp IS NULL THEN 'expired' ELSE 'active' END,updated_at=now() WHERE id=mid AND source='google_play'; END IF;
+UPDATE public.google_play_entitlements SET membership_id=mid,expires_at=coalesce(max_exp,_expiry),status=CASE WHEN max_exp IS NULL THEN 'inactive' ELSE 'active' END,updated_at=now() WHERE customer_id=_customer;
+RETURN max_exp IS NOT NULL;
+END; $$;
+REVOKE ALL ON FUNCTION public.sync_google_play_purchase(uuid,text,text,text,text,text,text,timestamptz,boolean,timestamptz,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_google_play_purchase(uuid,text,text,text,text,text,text,timestamptz,boolean,timestamptz,text,text) TO service_role;

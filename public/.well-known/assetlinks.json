@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.lovable.xensyisme",
+        "sha256_cert_fingerprints": ["7D:38:BD:F8:BE:B7:BD:61:BE:16:5C:29:4B:C5:F7:AD:4C:BE:ED:93:B3:76:6A:B8:0C:51:20:F5:46:F3:4C:7E"]
+      }
+    }]

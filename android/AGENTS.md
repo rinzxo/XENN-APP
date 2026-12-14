@@ -1,0 +1,5 @@
+- Capacitor loads only official HTTPS storefront hosts; the website remains the single UI so web features stay intact.
+- The native bridge accepts only main-frame official origins, PlayBilling, and AppActions saveText/openExternal; remove legacy interfaces so third-party frames cannot execute native code.
+- AppActions saves bounded TXT through Android's document picker, never public temporary files; external navigation validates public HTTPS DNS hosts, default ports, bounded URLs and no userinfo so email/NF links open without executable or local intents.
+- Google Play prepaid reseller purchases use server verification; never acknowledge or grant access on client purchase state alone.
+- Release signing comes only from environment variables and an external upload keystore; private credentials must never enter source or packaged assets.

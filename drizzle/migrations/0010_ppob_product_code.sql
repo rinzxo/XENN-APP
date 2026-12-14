@@ -1,0 +1,1 @@
+ALTER TABLE public.ppob_orders ADD COLUMN product_code text NOT NULL DEFAULT '';

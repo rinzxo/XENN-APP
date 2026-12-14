@@ -1,0 +1,3 @@
+- OwnerSiteFrame starts cropped and expands the existing iframe after its first tap; defer expansion until the tap finishes so feature buttons keep their original target. Cross-origin popup state belongs to the embedded site.
+- Owner-site embeds include a user-clicked original-site link for first-party verification recovery; never label a failed external verification as a successful order or automatically resubmit it.
+- EmailContent shares inert mail rendering for both inbox tools; validate HTTPS anchors before allowing user-clicked popups to escape the scriptless, opaque-origin sandbox, with parent-page links as an APK fallback.

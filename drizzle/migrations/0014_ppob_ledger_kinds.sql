@@ -1,0 +1,2 @@
+ALTER TABLE public.balance_ledger DROP CONSTRAINT balance_ledger_kind_check;
+ALTER TABLE public.balance_ledger ADD CONSTRAINT balance_ledger_kind_check CHECK (kind IN ('topup','purchase','adjust','ppob_purchase','ppob_refund'));

@@ -1,0 +1,754 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { audit, requireAdmin } from "./admin.server";
+import {
+  decryptText,
+  encryptText,
+  isSafeHttpUrl,
+  isSafeImageRef,
+  randomChars,
+} from "./security.server";
+import { payConfig } from "./kasera.server";
+import { unitPriceSchema } from "./purchase-rules";
+import { checkOrderWithProvider } from "./orders.server";
+
+import { stockItemsSchema, stockLinkSchema, stockTypeSchema } from "./stock-rules";
+import { featureSchema } from "./feature-rules";
+
+const uuid = z.string().uuid();
+
+// ---------- bootstrap / first admin ----------
+export const adminStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: isAdmin } = await context.supabase.rpc("is_admin", { _user_id: context.userId });
+  const { count } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true });
+  return { isAdmin: Boolean(isAdmin), adminExists: (count ?? 0) > 0, email: (context.claims as { email?: string }).email ?? "" };
+});
+
+export const claimFirstAdmin = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { count } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true });
+  if ((count ?? 0) > 0) throw new Error("Admin sudah ada. Minta admin utama menambahkan akun kamu.");
+  await supabaseAdmin.from("user_roles").insert([
+    { user_id: context.userId, role: "admin" },
+    { user_id: context.userId, role: "super_admin" },
+  ]);
+  await audit({ adminId: context.userId, email: (context.claims as { email?: string }).email ?? null }, "claim_first_admin", "admin", context.userId);
+  return { ok: true };
+});
+
+export const logAdminLogin = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const a = await requireAdmin(context);
+  await audit(a, "admin_login", "admin", a.adminId);
+  return { ok: true };
+});
+
+// ---------- overview ----------
+export const getOverview = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ from: z.string(), to: z.string() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    await db.rpc("release_stale_reservations");
+    const count = async (table: string, f?: (q: any) => any) => {
+      let q: any = db.from(table as never).select("id", { count: "exact", head: true });
+      if (f) q = f(q);
+      const { count } = await q;
+      return count ?? 0;
+    };
+    const now = new Date().toISOString();
+    const [customers, products, stockAvail, stockSold, codes, codesUsed, codesUnused, resellers, paidAll] = await Promise.all([
+      count("customers"),
+      count("products", (q) => q.is("archived_at", null)),
+      count("product_stock", (q) => q.eq("status", "available")),
+      count("product_stock", (q) => q.eq("status", "sold")),
+      count("trial_campaigns"),
+      count("trial_claims"),
+      count("reseller_memberships", (q) => q.eq("status", "active").eq("source", "trial").gt("expires_at", now)),
+      count("reseller_memberships", (q) => q.eq("status", "active").neq("source", "trial").or(`expires_at.is.null,expires_at.gt.${now}`)),
+      db.from("orders").select("customer_id").eq("payment_status", "paid"),
+    ]);
+    const buyers = new Set((paidAll.data ?? []).map((r) => r.customer_id)).size;
+
+    const { data: periodOrders } = await db
+      .from("orders")
+      .select("payment_status, price_snapshot, provider_amount, created_at, paid_at")
+      .gte("created_at", data.from)
+      .lte("created_at", data.to)
+      .limit(5000);
+    let paid = 0, pending = 0, failed = 0, revenue = 0;
+    const series: Record<string, { date: string; transaksi: number; pendapatan: number }> = {};
+    for (const o of periodOrders ?? []) {
+      const day = o.created_at.slice(0, 10);
+      series[day] ??= { date: day, transaksi: 0, pendapatan: 0 };
+      series[day].transaksi++;
+      if (o.payment_status === "paid") {
+        paid++;
+        const amt = o.provider_amount ?? o.price_snapshot;
+        revenue += amt;
+        series[day].pendapatan += amt;
+      } else if (o.payment_status === "pending") pending++;
+      else failed++;
+    }
+    const { data: recent } = await db
+      .from("orders")
+      .select("id, order_code, product_name_snapshot, price_snapshot, provider_amount, payment_status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(8);
+    const { data: logs } = await db.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(8);
+    const { data: prods } = await db.from("products").select("id, name, duration_label").is("archived_at", null);
+    const { data: summary } = await db.rpc("product_stock_summary");
+    const cnt: Record<string, number> = {};
+    for (const s of summary ?? []) cnt[s.product_id] = s.available;
+    const lowStock = (prods ?? []).map((p) => ({ ...p, available: cnt[p.id] || 0 })).filter((p) => p.available <= 3);
+    const expCodes: { id: string; masked_code: string; expires_at: string }[] = [];
+    return {
+      stats: { customers, buyers, resellers, codes, codesUsed, codesUnused, products, stockAvail, stockSold, paid, pending, failed, revenue },
+      series: Object.values(series).sort((a, b) => a.date.localeCompare(b.date)),
+      recent: recent ?? [],
+      logs: logs ?? [],
+      lowStock,
+      expCodes: expCodes ?? [],
+      qrisConfigured: payConfig().configured,
+    };
+  });
+
+// ---------- images ----------
+export const uploadImage = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ folder: z.enum(["logos", "popups"]), dataUrl: z.string().max(7_500_000) }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    const m = data.dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp|gif|svg\+xml));base64,(.+)$/);
+    if (!m) throw new Error("Format gambar tidak didukung (PNG, JPG, WEBP, GIF, SVG).");
+    if (!m[1] || !m[2] || !m[3]) throw new Error("Format gambar tidak valid.");
+    const bin = Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0));
+    if (bin.byteLength > 5 * 1024 * 1024) throw new Error("Ukuran gambar maksimal 5MB.");
+    const ext = m[2] === "svg+xml" ? "svg" : m[2] === "jpeg" ? "jpg" : m[2];
+    const path = `${data.folder}/${Date.now().toString(36)}-${randomChars(8).toLowerCase()}.${ext}`;
+    const { error } = await db.storage.from("media").upload(path, bin, { contentType: m[1], upsert: false });
+    if (error) throw new Error("Gagal mengunggah gambar.");
+    return { url: `/api/public/media/${path}` };
+  });
+
+// ---------- products ----------
+export const listProducts = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("products").select("*").is("archived_at", null).order("display_order").order("created_at");
+  const { data: st } = await db.rpc("product_stock_summary");
+  const map: Record<string, { available: number; sold: number; reserved: number; email: number; cookies: number; link: number }> = {};
+  for (const s of st ?? []) {
+    map[s.product_id] = { available: s.available, sold: s.sold, reserved: s.reserved, email: s.email, cookies: s.cookies, link: s.link };
+  }
+  return (data ?? []).map((p) => ({ ...p, stock: map[p.id] ?? { available: 0, sold: 0, reserved: 0, email: 0, cookies: 0, link: 0 } }));
+});
+
+const productSchema = z.object({
+  id: uuid.optional(),
+  name: z.string().trim().min(1).max(80),
+  description: z.string().max(500).default(""),
+  package_label: z.string().max(60).default(""),
+  duration_label: z.string().trim().min(1).max(40),
+  logo_url: z.string().max(1000).default(""),
+  accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#FFFFFF"),
+  price: unitPriceSchema,
+  is_active: z.boolean(),
+  display_order: z.number().int().default(0),
+});
+
+export const saveProduct = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => productSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    if (!isSafeImageRef(data.logo_url)) throw new Error("URL logo tidak valid.");
+    const { id, ...fields } = data;
+    if (id) {
+      const { data: old } = await a.db.from("products").select("price").eq("id", id).single();
+      await a.db.from("products").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
+      if (old && old.price !== fields.price) {
+        await a.db.from("price_history").insert({ product_id: id, old_price: old.price, new_price: fields.price, changed_by: a.adminId });
+        await audit(a, "update_price", "product", id, { old: old.price, new: fields.price });
+      }
+      await audit(a, "update_product", "product", id, { name: fields.name, is_active: fields.is_active });
+      return { id };
+    }
+    const { data: row, error } = await a.db.from("products").insert(fields).select("id").single();
+    if (error) throw new Error("Gagal menyimpan katalog.");
+    await audit(a, "create_product", "product", row.id, { name: fields.name, price: fields.price });
+    return { id: row.id };
+  });
+
+export const deleteProduct = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { count } = await a.db.from("orders").select("id", { count: "exact", head: true }).eq("product_id", data.id);
+    const { count: stockCount } = await a.db.from("product_stock").select("id", { count: "exact", head: true }).eq("product_id", data.id);
+    if ((count ?? 0) > 0 || (stockCount ?? 0) > 0) {
+      await a.db.from("products").update({ archived_at: new Date().toISOString(), is_active: false }).eq("id", data.id);
+      await a.db.from("product_stock").update({ status: "archived" }).eq("product_id", data.id).eq("status", "available");
+      await audit(a, "archive_product", "product", data.id);
+      return { archived: true };
+    }
+    await a.db.from("price_history").delete().eq("product_id", data.id);
+    await a.db.from("products").delete().eq("id", data.id);
+    await audit(a, "delete_product", "product", data.id);
+    return { archived: false };
+  });
+
+export const updatePrice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid, price: unitPriceSchema }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: old } = await a.db.from("products").select("price").eq("id", data.id).single();
+    if (!old) throw new Error("Katalog tidak ditemukan.");
+    if (old.price === data.price) return { ok: true };
+    await a.db.from("products").update({ price: data.price, updated_at: new Date().toISOString() }).eq("id", data.id);
+    await a.db.from("price_history").insert({ product_id: data.id, old_price: old.price, new_price: data.price, changed_by: a.adminId });
+    await audit(a, "update_price", "product", data.id, { old: old.price, new: data.price });
+    return { ok: true };
+  });
+
+export const listPriceHistory = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid.optional() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    let q = db.from("price_history").select("*, products(name)").order("created_at", { ascending: false }).limit(100);
+    if (data.id) q = q.eq("product_id", data.id);
+    const { data: rows } = await q;
+    const ids = [...new Set((rows ?? []).map((r) => r.changed_by).filter(Boolean))] as string[];
+    const emails = await adminEmails(db, ids);
+    return (rows ?? []).map((r) => ({ ...r, admin_email: r.changed_by ? emails[r.changed_by] ?? null : null }));
+  });
+
+async function adminEmails(db: any, ids: string[]) {
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const { data } = await db.auth.admin.getUserById(id);
+    if (data?.user?.email) out[id] = data.user.email;
+  }
+  return out;
+}
+
+// ---------- stock ----------
+export const listStock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        product_id: uuid,
+        type: z.enum(["all", "email_password", "cookies", "link"]).default("all"),
+        status: z.enum(["all", "available", "reserved", "sold", "archived"]).default("all"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    let q = db
+      .from("product_stock")
+      .select("id, stock_type, email_or_username, label, notes, status, created_at, sold_order_id")
+      .eq("product_id", data.product_id)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (data.type !== "all") q = q.eq("stock_type", data.type);
+    if (data.status !== "all") q = q.eq("status", data.status);
+    const { data: rows } = await q;
+    return (rows ?? []).map((r) => ({
+      ...r,
+      masked: r.email_or_username ? maskEmail(r.email_or_username) : r.label || (r.stock_type === "link" ? "Link Akses" : "Cookies"),
+    }));
+  });
+
+function maskEmail(e: string) {
+  const [u = "", d] = e.split("@");
+  if (!d) return e.length > 4 ? e.slice(0, 2) + "•••" + e.slice(-1) : "•••";
+  return (u.length > 2 ? u.slice(0, 2) : u.slice(0, 1)) + "•••@" + d;
+}
+
+export const revealStock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: s } = await a.db.from("product_stock").select("*").eq("id", data.id).single();
+    if (!s) throw new Error("Stok tidak ditemukan.");
+    await audit(a, "reveal_stock", "product_stock", s.id);
+    return {
+      email: s.email_or_username,
+      password: await decryptText(s.enc_password),
+      cookies: await decryptText(s.enc_cookies),
+      link: await decryptText(s.enc_link),
+      notes: s.notes,
+      label: s.label,
+    };
+  });
+
+export const addStock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        product_id: uuid,
+        type: stockTypeSchema,
+        items: stockItemsSchema,
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: p } = await a.db.from("products").select("id, name").eq("id", data.product_id).is("archived_at", null).single();
+    if (!p) throw new Error("Katalog tidak ditemukan.");
+    const rows = await Promise.all(data.items.map(async (it) => {
+      if (data.type === "email_password") {
+        if (!it.email?.trim() || !it.password) throw new Error("Email dan password wajib diisi untuk setiap stok.");
+        return {
+          product_id: p.id,
+          stock_type: "email_password" as const,
+          email_or_username: it.email.trim(),
+          enc_password: await encryptText(it.password),
+          notes: it.notes ?? "",
+          label: it.label ?? "",
+        };
+      }
+      if (data.type === "link") {
+        const link = stockLinkSchema.parse(it.link);
+        return { product_id: p.id, stock_type: "link" as const, enc_link: await encryptText(link), label: it.label ?? "", notes: it.notes ?? "" };
+      }
+      if (!it.cookies || !it.cookies.trim()) throw new Error("Isi Cookies wajib diisi.");
+      return {
+        product_id: p.id,
+        stock_type: "cookies" as const,
+        enc_cookies: await encryptText(it.cookies), // stored exactly as entered
+        label: it.label ?? "",
+        notes: it.notes ?? "",
+      };
+    }));
+    const { error } = await a.db.from("product_stock").insert(rows);
+    if (error) throw new Error("Gagal menyimpan stok.");
+    await audit(a, "add_stock", "product", p.id, { count: rows.length, type: data.type, product_name: p.name });
+    const { pushToAll } = await import("./push.server");
+    await pushToAll("Admin Restock", `"${p.name}" sudah restock! Buka Xensyisme sekarang.`);
+    return { added: rows.length };
+  });
+
+export const deleteStock = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ ids: z.array(uuid).min(1).max(500) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: rows } = await a.db.from("product_stock").select("id, status, product_id").in("id", data.ids);
+    let deleted = 0, archived = 0, skipped = 0;
+    for (const r of rows ?? []) {
+      if (r.status === "reserved") {
+        skipped++;
+        continue;
+      }
+      if (r.status === "available") {
+        const { error } = await a.db.from("product_stock").delete().eq("id", r.id).eq("status", "available");
+        if (error) {
+          await a.db.from("product_stock").update({ status: "archived" }).eq("id", r.id);
+          archived++;
+        } else deleted++;
+      } else if (r.status === "sold") {
+        // keep data for the buyer's Library; only hide from stock lists
+        await a.db.from("product_stock").update({ status: "archived" }).eq("id", r.id);
+        archived++;
+      } else skipped++;
+    }
+    await audit(a, "delete_stock", "product_stock", null, { ids: data.ids, deleted, archived, skipped });
+    return { deleted, archived, skipped };
+  });
+
+// ---------- reseller plans ----------
+export const listPlans = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("reseller_plans").select("*").order("price");
+  return data ?? [];
+});
+
+export const savePlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        name: z.string().trim().min(1).max(40),
+        duration_days: z.number().int().positive().max(36500).nullable(),
+        price: z.number().int().min(1000, "Harga langganan minimal Rp1.000.").max(10_000_000, "Harga langganan maksimal Rp10.000.000."),
+        promo_price: z.number().int().min(1000, "Harga promo minimal Rp1.000.").max(10_000_000, "Harga promo maksimal Rp10.000.000.").nullable(),
+        is_active: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { id, ...f } = data;
+    if (f.promo_price != null && f.promo_price >= f.price) throw new Error("Harga promo harus lebih murah dari harga normal.");
+    if (id) {
+      await a.db.from("reseller_plans").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      await audit(a, "update_plan", "reseller_plan", id, f);
+      return { id };
+    }
+    const { data: row } = await a.db.from("reseller_plans").insert(f).select("id").single();
+    await audit(a, "create_plan", "reseller_plan", row!.id, f);
+    return { id: row!.id };
+  });
+
+// ---------- resellers ----------
+export const listResellers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ q: z.string().max(80).default(""), status: z.enum(["all", "active", "expired", "revoked"]).default("all") }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    const now = new Date().toISOString();
+    await db.from("reseller_memberships").update({ status: "expired" }).eq("status", "active").lt("expires_at", now);
+    let q = db
+      .from("reseller_memberships")
+      .select("*, customers(display_name, created_at), reseller_status_history(action, reason, admin_id, created_at)")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (data.status !== "all") q = q.eq("status", data.status);
+    const { data: rows } = await q;
+    const ids = [...new Set((rows ?? []).map((r) => r.customer_id))];
+    const tx: Record<string, number> = {};
+    if (ids.length) {
+      const { data: os } = await db.from("orders").select("customer_id").eq("payment_status", "paid").in("customer_id", ids);
+      for (const o of os ?? []) tx[o.customer_id] = (tx[o.customer_id] || 0) + 1;
+    }
+    const term = data.q.trim().toLowerCase();
+    return (rows ?? [])
+      .map((r) => ({
+        ...r,
+        customer_name: (r.customers as unknown as { display_name: string } | null)?.display_name ?? "-",
+        customer_joined: (r.customers as unknown as { created_at: string } | null)?.created_at ?? null,
+        tx_count: tx[r.customer_id] || 0,
+      }))
+      .filter((r) => !term || r.customer_name.toLowerCase().includes(term) || r.customer_id.startsWith(term));
+  });
+
+export const revokeReseller = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid, reason: z.string().trim().min(3).max(500) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const now = new Date().toISOString();
+    const { data: m } = await a.db
+      .from("reseller_memberships")
+      .update({ status: "revoked", revoked_at: now, revoked_by: a.adminId, revoke_reason: data.reason, updated_at: now })
+      .eq("id", data.id)
+      .eq("status", "active")
+      .select("id, customer_id")
+      .maybeSingle();
+    if (!m) throw new Error("Membership tidak aktif atau tidak ditemukan.");
+    await a.db.from("reseller_status_history").insert({ membership_id: m.id, action: "revoked", reason: data.reason, admin_id: a.adminId });
+    await audit(a, "revoke_reseller", "reseller_membership", m.id, { customer_id: m.customer_id, reason: data.reason });
+    return { ok: true };
+  });
+
+export const reactivateReseller = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: m } = await a.db.from("reseller_memberships").select("*").eq("id", data.id).single();
+    if (!m || m.status !== "revoked") throw new Error("Hanya status Dicabut yang bisa diaktifkan kembali.");
+    if (m.expires_at && new Date(m.expires_at) < new Date()) throw new Error("Masa aktif sudah habis, tidak bisa diaktifkan kembali.");
+    await a.db.from("reseller_memberships").update({ status: "active", updated_at: new Date().toISOString() }).eq("id", m.id);
+    await a.db.from("reseller_status_history").insert({ membership_id: m.id, action: "reactivated", admin_id: a.adminId });
+    await audit(a, "reactivate_reseller", "reseller_membership", m.id, { customer_id: m.customer_id });
+    return { ok: true };
+  });
+
+// ---------- gift subscription ----------
+export const giftSubscription = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ target: z.string().trim().min(3).max(120), days: z.number().int().min(0).max(3650), note: z.string().max(200).default("") }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const t = data.target.toLowerCase();
+    let q = a.db.from("customers").select("id, display_name, email");
+    q = t.includes("@") ? q.ilike("email", t) : /^[0-9a-f-]{36}$/.test(t) ? q.eq("id", t) : /^[0-9a-f]{8}$/.test(t) ? q.gte("id", `${t}-0000-0000-0000-000000000000`).lte("id", `${t}-ffff-ffff-ffff-ffffffffffff`) : q.eq("id", "00000000-0000-0000-0000-000000000000");
+    const { data: rows } = await q.limit(2);
+    if (!rows?.length) throw new Error("User tidak ditemukan. Pakai email Google atau ID user dari Profil.");
+    if (rows.length > 1) throw new Error("Lebih dari satu user cocok. Pakai email atau ID lengkap.");
+    const c = rows[0]!;
+    const now = new Date();
+    const { data: cur } = await a.db.from("reseller_memberships").select("expires_at").eq("customer_id", c.id).eq("status", "active").neq("source", "trial").order("created_at", { ascending: false }).limit(1);
+    if (cur?.[0] && cur[0].expires_at === null) throw new Error("User ini sudah punya langganan lifetime.");
+    const base = cur?.[0]?.expires_at && new Date(cur[0].expires_at) > now ? new Date(cur[0].expires_at) : now;
+    const expires = data.days === 0 ? null : new Date(base.getTime() + data.days * 86400_000).toISOString();
+    const { data: m, error } = await a.db.from("reseller_memberships").insert({
+      customer_id: c.id, plan_name_snapshot: data.days === 0 ? "Gift Lifetime" : `Gift ${data.days} Hari`, duration_days: data.days || null,
+      source: "gift", status: "active", starts_at: now.toISOString(), expires_at: expires,
+    }).select("id").single();
+    if (error || !m) throw new Error("Gagal memberi langganan.");
+    await a.db.from("reseller_status_history").insert({ membership_id: m.id, action: "gifted", reason: data.note || null, admin_id: a.adminId });
+    await audit(a, "gift_subscription", "reseller_membership", m.id, { customer_id: c.id, days: data.days });
+    return { name: c.display_name, email: c.email, expires_at: expires };
+  });
+
+// ---------- trial access ----------
+export const createTrial = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ duration_days: z.number().int().min(1).max(365), max_claims: z.number().int().min(1).max(100000), note: z.string().max(300).default("") }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: row, error } = await a.db.from("trial_campaigns").insert({ ...data, created_by: a.adminId }).select("id").single();
+    if (error || !row) throw new Error("Gagal membuat trial. Coba lagi.");
+    await audit(a, "create_trial", "trial_campaign", row.id, data);
+    return { id: row.id };
+  });
+
+export const listTrials = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("trial_campaigns").select("*").order("created_at", { ascending: false }).limit(200);
+  return data ?? [];
+});
+
+export const toggleTrial = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid, is_active: z.boolean() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    await a.db.from("trial_campaigns").update({ is_active: data.is_active }).eq("id", data.id);
+    await audit(a, data.is_active ? "enable_trial" : "disable_trial", "trial_campaign", data.id);
+    return { ok: true };
+  });
+
+// ---------- transactions ----------
+export const listOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        status: z.enum(["all", "pending", "paid", "expired", "failed"]).default("all"),
+        type: z.enum(["all", "product", "reseller_access"]).default("all"),
+        from: z.string().optional(),
+        to: z.string().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    let q = db
+      .from("orders")
+      .select("id, order_code, order_type, product_name_snapshot, duration_snapshot, quantity, price_snapshot, provider_amount, payment_status, fulfillment_status, created_at, paid_at, provider, provider_order_id, customer_id, customers(display_name)")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (data.status !== "all") q = q.eq("payment_status", data.status);
+    if (data.type !== "all") q = q.eq("order_type", data.type);
+    if (data.from) q = q.gte("created_at", data.from);
+    if (data.to) q = q.lte("created_at", data.to);
+    const { data: rows } = await q;
+    return rows ?? [];
+  });
+
+export const orderDetail = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { db } = await requireAdmin(context);
+    const { data: o } = await db
+      .from("orders")
+      .select("id, order_code, order_type, product_name_snapshot, duration_snapshot, quantity, price_snapshot, provider_amount, payment_status, fulfillment_status, created_at, paid_at, expires_at, provider, provider_order_id, reserved_stock_id, customers(display_name)")
+      .eq("id", data.id)
+      .single();
+    const { data: events } = await db.from("payment_events").select("*").eq("order_id", data.id).order("received_at");
+    return { order: o, events: events ?? [] };
+  });
+
+export const recheckOrder = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const status = await checkOrderWithProvider(data.id, "admin_recheck");
+    await audit(a, "recheck_order", "order", data.id, { status });
+    return { status };
+  });
+
+// ---------- popups ----------
+export const listPopups = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("popups").select("*").order("display_order").order("created_at");
+  return data ?? [];
+});
+
+export const savePopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        title: z.string().max(120).default(""),
+        image_url: z.string().max(1000).default(""),
+        target_url: z.string().max(1000).default(""),
+        is_active: z.boolean(),
+        display_order: z.number().int().default(0),
+        frequency: z.enum(["session", "daily"]).default("session"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    if (!isSafeImageRef(data.image_url)) throw new Error("URL gambar tidak valid.");
+    if (data.target_url && !isSafeHttpUrl(data.target_url)) throw new Error("Link tujuan harus diawali http:// atau https://");
+    if (!data.image_url && !data.title) throw new Error("Isi gambar atau judul popup.");
+    const { id, ...f } = data;
+    if (id) {
+      await a.db.from("popups").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      await audit(a, "update_popup", "popup", id, { title: f.title, is_active: f.is_active });
+      return { id };
+    }
+    const { data: row } = await a.db.from("popups").insert(f).select("id").single();
+    await audit(a, "create_popup", "popup", row!.id, { title: f.title });
+    return { id: row!.id };
+  });
+
+export const deletePopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    await a.db.from("popups").delete().eq("id", data.id);
+    await audit(a, "delete_popup", "popup", data.id);
+    return { ok: true };
+  });
+
+// ---------- channel links ----------
+export const listChannels = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("channel_links").select("*").order("display_order").order("created_at");
+  return data ?? [];
+});
+
+export const saveChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        title: z.string().trim().min(1).max(80),
+        url: z.string().trim().max(500),
+        is_active: z.boolean(),
+        display_order: z.number().int().default(0),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    if (!isSafeHttpUrl(data.url)) throw new Error("URL saluran harus diawali https://");
+    const { id, ...f } = data;
+    if (id) {
+      await a.db.from("channel_links").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      await audit(a, "update_channel_link", "channel_link", id, f);
+      return { id };
+    }
+    const { data: row } = await a.db.from("channel_links").insert(f).select("id").single();
+    await audit(a, "create_channel_link", "channel_link", row!.id, f);
+    return { id: row!.id };
+  });
+
+export const deleteChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    await a.db.from("channel_links").delete().eq("id", data.id);
+    await audit(a, "delete_channel_link", "channel_link", data.id);
+    return { ok: true };
+  });
+
+// ---------- settings ----------
+export const getSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("site_settings").select("setting_key, setting_value");
+  const s: Record<string, any> = {};
+  for (const r of data ?? []) s[r.setting_key] = r.setting_value;
+  const c = payConfig();
+  return { settings: s, qris: { configured: c.configured, mode: c.mode, callbackSet: false } };
+});
+
+export const saveSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        site_name: z.string().max(60),
+        welcome_text: z.string().max(400),
+        maintenance: z.object({ enabled: z.boolean(), message: z.string().max(400) }),
+        feature_maintenance: featureSchema.optional(),
+        reservation_minutes: z.number().int().min(10).max(1440),
+        tutorial: z.object({ title: z.string().max(120), url: z.string().max(500) }),
+        buy_code_contact_url: z.string().max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    if (data.tutorial.url && !isSafeHttpUrl(data.tutorial.url)) throw new Error("URL tutorial tidak valid.");
+    if (data.buy_code_contact_url && !isSafeHttpUrl(data.buy_code_contact_url)) throw new Error("URL kontak tidak valid.");
+    const now = new Date().toISOString();
+    for (const [k, v] of Object.entries(data)) {
+      await a.db.from("site_settings").upsert({ setting_key: k, setting_value: v as never, updated_at: now, updated_by: a.adminId });
+    }
+    await audit(a, "update_settings", "site_settings", null, { keys: Object.keys(data), maintenance: data.maintenance.enabled });
+    return { ok: true };
+  });
+
+// ---------- library & audit ----------
+export const listLibrary = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db
+    .from("library_items")
+    .select("id, item_type, product_name_snapshot, duration_snapshot, delivered_at, customer_id, customers(display_name), orders(order_code, payment_status)")
+    .order("delivered_at", { ascending: false })
+    .limit(500);
+  return data ?? [];
+});
+
+export const listAudit = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { data } = await db.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(300);
+  return data ?? [];
+});
+
+// ---------- admin accounts (super admin only) ----------
+export const listAdmins = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const a = await requireAdmin(context);
+  if (!a.isSuper) throw new Error("Hanya admin utama yang bisa mengelola admin.");
+  const { data: roles } = await a.db.from("user_roles").select("user_id, role, created_at");
+  const map = new Map<string, { id: string; email: string; isSuper: boolean; created_at: string }>();
+  for (const r of roles ?? []) {
+    const cur = map.get(r.user_id) ?? { id: r.user_id, email: "", isSuper: false, created_at: r.created_at };
+    if (r.role === "super_admin") cur.isSuper = true;
+    map.set(r.user_id, cur);
+  }
+  for (const v of map.values()) {
+    const { data } = await a.db.auth.admin.getUserById(v.id);
+    v.email = data.user?.email ?? "(tidak diketahui)";
+  }
+  return { me: a.adminId, admins: [...map.values()] };
+});
+
+export const createAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ email: z.string().trim().email().max(200), password: z.string().min(8).max(72) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    if (!a.isSuper) throw new Error("Hanya admin utama yang bisa menambah admin.");
+    const { data: created, error } = await a.db.auth.admin.createUser({ email: data.email, password: data.password, email_confirm: true });
+    if (error || !created.user) throw new Error(error?.message?.includes("already") ? "Email ini sudah terdaftar." : "Gagal membuat akun admin.");
+    const { error: rErr } = await a.db.from("user_roles").insert({ user_id: created.user.id, role: "admin" });
+    if (rErr) throw new Error("Gagal memberi akses admin.");
+    await audit(a, "create_admin", "admin", created.user.id, { email: data.email });
+    return { ok: true };
+  });
+
+export const removeAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    if (!a.isSuper) throw new Error("Hanya admin utama yang bisa menghapus admin.");
+    if (data.id === a.adminId) throw new Error("Tidak bisa menghapus akun kamu sendiri.");
+    const { data: sup } = await a.db.from("user_roles").select("id").eq("user_id", data.id).eq("role", "super_admin");
+    if (sup?.length) throw new Error("Admin utama tidak bisa dihapus.");
+    await a.db.from("user_roles").delete().eq("user_id", data.id);
+    await a.db.auth.admin.deleteUser(data.id);
+    await audit(a, "remove_admin", "admin", data.id);
+    return { ok: true };
+  });
+
+export const amISuper = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const a = await requireAdmin(context);
+  return { isSuper: a.isSuper };
+});
