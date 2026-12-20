@@ -16,9 +16,8 @@ describe("Jaspay connector", () => {
     expect(applyJaspayMarkup(1001)).toBe(1022);
   });
 
-  it("reads catalog through the gateway with 2% markup and caches it", async () => {
-    vi.stubEnv("UDC_JASPAY_API_KEY", "test-connection");
-    vi.stubEnv("LOVABLE_API_KEY", "test-gateway");
+  it("reads catalog directly from Jaspay API with 2% markup and caches it", async () => {
+    vi.stubEnv("JASPAY_API_KEY", "jaspay_bot_mock");
     const request = vi.fn().mockResolvedValue(Response.json({
       products: [{ key: "canva", name: "Canva Pro", unit_price: 10000, qty_max: 5 }],
     }));
@@ -30,9 +29,8 @@ describe("Jaspay connector", () => {
     expect(second.products[0]?.unit_price).toBe(10200);
     const call = request.mock.calls[0];
     if (!call) throw new Error("Catalog was not requested");
-    expect(call[0]).toBe("https://connector-gateway.lovable.dev/udc_jaspay/v1/products");
+    expect(call[0]).toBe("https://api.jaspay.site/v1/products");
     expect(call[1].method).toBeUndefined();
-    expect(call[1].headers.get("X-Connection-Api-Key")).toBe("test-connection");
-    expect(call[1].headers.get("Authorization")).toBe("Bearer test-gateway");
+    expect(call[1].headers.get("Authorization")).toBe("Bearer jaspay_bot_mock");
   });
 });

@@ -1,29 +1,38 @@
-import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 import { getCustomer } from "./customer-api.server";
 import { isLocalDevOrigin } from "./cors.server";
 import { needsAdminHelp, STORE_GUIDE } from "./support-rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+const GEMINI_CHAT_URL =
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse";
+
 const messagesSchema = z.object({
   messages: z
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(8000) }))
     .min(1),
 });
+
+class GeminiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function failure(error: unknown) {
-  if (error instanceof GatewayError) {
-    console.error("support_ai_failure", {
-      code: error.code,
-      status: error.httpStatus,
-      ids: error.ids,
-    });
-    if (error.code === "payment_required")
+  if (error instanceof GeminiHttpError) {
+    console.error("support_ai_failure", { status: error.status });
+    if (error.status === 429) return "AI sedang sibuk. Coba lagi nanti atau hubungi CS Admin.";
+    if (error.status === 402 || error.status === 403)
       return "Layanan AI sementara tidak tersedia. Silakan hubungi CS Admin.";
-    if (error.code === "rate_limited")
-      return "AI sedang sibuk. Coba lagi nanti atau hubungi CS Admin.";
-  } else console.error("support_ai_failure", error instanceof Error ? error.name : "unknown");
+  } else {
+    console.error("support_ai_failure", error instanceof Error ? error.message : "unknown");
+  }
   return "Jawaban AI belum berhasil dimuat. Silakan hubungi CS Admin atau coba lagi nanti.";
 }
+
 export async function handleSupportChat(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin && !isLocalDevOrigin(origin))
@@ -39,9 +48,11 @@ export async function handleSupportChat(request: Request) {
     return Response.json({ error: "Pesan tidak valid." }, { status: 400 });
   const last = parsed.data.messages.at(-1);
   if (!last) return Response.json({ error: "Pesan tidak valid." }, { status: 400 });
+
   const encoder = new TextEncoder();
   const cancel = new AbortController();
   request.signal.addEventListener("abort", () => cancel.abort(), { once: true });
+
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const emit = (value: object) => {
@@ -56,6 +67,9 @@ export async function handleSupportChat(request: Request) {
           });
           emit({ type: "support" });
         } else {
+          const apiKey = (process.env["GEMINI_API_KEY"] || "").trim();
+          if (!apiKey) throw new GeminiHttpError(403, "GEMINI_API_KEY missing");
+
           const [products, plans] = await Promise.all([
             supabaseAdmin
               .from("products")
@@ -68,31 +82,67 @@ export async function handleSupportChat(request: Request) {
               .eq("is_active", true),
           ]);
           if (products.error || plans.error) throw new Error("guide_data_unavailable");
-          const stream = await streamResponse(
-            {
-              model: "openai/gpt-6-astra",
-              instructions:
-                STORE_GUIDE +
-                "\nData katalog dan paket publik (stok tidak diverifikasi): " +
-                JSON.stringify({ products: products.data, plans: plans.data }),
-              input: parsed.data.messages.map((message) => ({
-                role: message.role,
-                content: message.content,
-              })),
+
+          const systemText =
+            STORE_GUIDE +
+            "\nData katalog dan paket publik (stok tidak diverifikasi): " +
+            JSON.stringify({ products: products.data, plans: plans.data });
+
+          const res = await fetch(GEMINI_CHAT_URL, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-goog-api-key": apiKey,
             },
-            { signal: cancel.signal },
-          );
-          let text = "";
-          for await (const event of stream) {
-            if (
-              event.type === "response.output_text.delta" ||
-              event.type === "response.refusal.delta"
-            ) {
-              text += event.delta;
-              emit({ type: "text", text: event.delta });
-            }
-            if (event.type === "response.incomplete") throw new Error("incomplete_response");
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemText }] },
+              contents: parsed.data.messages.map((m) => ({
+                role: m.role === "assistant" ? "model" : "user",
+                parts: [{ text: m.content }],
+              })),
+            }),
+            signal: cancel.signal,
+          });
+          if (!res.ok || !res.body) {
+            throw new GeminiHttpError(res.status, "gemini_http_error");
           }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = "";
+          let text = "";
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              const lines = buf.split("\n");
+              buf = lines.pop() ?? "";
+              for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line.startsWith("data:")) continue;
+                const payload = line.slice(5).trim();
+                if (!payload || payload === "[DONE]") continue;
+                try {
+                  const chunk = JSON.parse(payload) as {
+                    candidates?: { content?: { parts?: { text?: string }[] } }[];
+                  };
+                  const parts = chunk.candidates?.[0]?.content?.parts ?? [];
+                  for (const part of parts) {
+                    if (typeof part.text === "string" && part.text.length > 0) {
+                      text += part.text;
+                      emit({ type: "text", text: part.text });
+                    }
+                  }
+                } catch {
+                  // ignore partial SSE chunk
+                }
+              }
+            }
+          } finally {
+            reader.releaseLock();
+          }
+
           if (!text) throw new Error("empty_response");
           if (/CS Admin/i.test(text)) emit({ type: "support" });
         }

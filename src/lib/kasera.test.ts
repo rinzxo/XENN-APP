@@ -6,8 +6,7 @@ const transaction = {
   livemode: true, status: "succeeded", payment: { type: "qr", qr_string: "test-qr-payload" },
 };
 beforeEach(() => {
-  vi.stubEnv("LOVABLE_API_KEY", "mock-app-key");
-  vi.stubEnv("UDC_KASERA_PAY_API_KEY", "mock-connection-key");
+  vi.stubEnv("KASERA_API_KEY", "kp_live_mock_key");
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe("Kasera provider confirmation", () => {
@@ -27,7 +26,7 @@ describe("Kasera provider confirmation", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 503 })));
     expect(await payStatus("payreq_test")).toBeNull();
   });
-  it("generates QR locally and sends idempotent QRIS gross total", async () => {
+  it("generates QR locally and sends idempotent QRIS gross total directly to Kasera", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(transaction)));
     vi.stubGlobal("fetch", fetchMock);
     const data = await payCreate("XEN-TEST", 1000, "Pembeli");
@@ -35,7 +34,8 @@ describe("Kasera provider confirmation", () => {
     const call = fetchMock.mock.calls[0];
     if (!call) throw new Error("Expected a Kasera request");
     const [url, init] = call;
-    expect(url).toBe("https://connector-gateway.lovable.dev/udc_kasera_pay/v1/transactions");
+    expect(url).toBe("https://pay.kasera.id/v1/transactions");
+    expect(init.headers["Authorization"]).toBe("Bearer kp_live_mock_key");
     expect(JSON.parse(init.body)).toMatchObject({ amount: 1000, payment_methods: ["qris"], external_id: "XEN-TEST" });
     expect(init.headers["Idempotency-Key"]).toBe("XEN-TEST");
   });

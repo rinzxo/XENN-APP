@@ -1,6 +1,6 @@
 import { assertFeatureOpen } from "./feature-maintenance.server";
 
-const JASPAY_BASE = "https://connector-gateway.lovable.dev/udc_jaspay/v1";
+const JASPAY_BASE = "https://api.jaspay.site/v1";
 export const JASPAY_MARKUP_RATE = 0.02;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -24,19 +24,18 @@ export interface JaspayProduct {
 }
 
 function getCredentials() {
-  const key = process.env["UDC_JASPAY_API_KEY"]?.trim();
-  const gatewayKey = process.env["LOVABLE_API_KEY"]?.trim();
-  if (!key || !gatewayKey) {
+  const key = (process.env["JASPAY_API_KEY"] || process.env["UDC_JASPAY_API_KEY"] || "").trim();
+  if (!key) {
     throw new Error("API Key Jaspay belum dikonfigurasi oleh admin.");
   }
-  return { key, gatewayKey };
+  return { key };
 }
 
 async function jaspayFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const { key, gatewayKey } = getCredentials();
+  const { key } = getCredentials();
   const headers = new Headers(init?.headers);
-  headers.set("Authorization", `Bearer ${gatewayKey}`);
-  headers.set("X-Connection-Api-Key", key);
+  headers.set("Authorization", `Bearer ${key}`);
+  headers.set("Accept", "application/json");
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
