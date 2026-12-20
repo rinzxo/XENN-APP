@@ -23,7 +23,12 @@ describe("kendala langsung ke CS Admin", () => {
     "kode akses tidak valid",
     "akun bermasalah",
     "gagal bayar QRIS",
+    "ga bisa login",
   ])("routes %s to CS", (text) => expect(needsAdminHelp(text)).toBe(true));
-  it("keeps buying guides with AI", () =>
-    expect(needsAdminHelp("cara beli dan join reseller?")).toBe(false));
+  it.each([
+    "cara beli dan join reseller?",
+    "cara langganan",
+    "harga paket 1 tahun",
+    "bagaimana cara beli?",
+  ])("keeps %s with AI", (text) => expect(needsAdminHelp(text)).toBe(false));
 });
