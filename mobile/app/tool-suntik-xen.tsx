@@ -13,7 +13,7 @@ import { WebView } from 'react-native-webview';
 import { useAuth } from '@/lib/auth';
 import { useThemeColors } from '@/lib/theme';
 
-const ZEFAME_URL = 'https://zefame.com/';
+const ZEFAME_URL = 'https://zefame.com/en/free-services';
 
 export default function ToolSuntikXenScreen() {
   const c = useThemeColors();
