@@ -18,6 +18,7 @@ import { currentPaidMembership, effectivePlanPrice, membershipCapabilities, nfQu
 import { decodeMethodLink } from "./method-link";
 import { featureClosed, maintenanceMessage } from "./feature-rules";
 import { allowMemoryRateLimit, cached } from "./shared-cache.server";
+import { sortCatalogByStock } from "./stock-rules";
 
 const ALLOWED_ICONS = new Set([
   "",
@@ -197,7 +198,9 @@ async function loadCatalog() {
     const { data: st } = await supabaseAdmin.rpc("available_stock_counts", { _products: ids });
     for (const s of st ?? []) counts[s.product_id] = s.stock;
   }
-  return (products ?? []).map((p) => ({ ...p, stock_count: counts[p.id] || 0, in_stock: (counts[p.id] || 0) > 0 }));
+  return sortCatalogByStock(
+    (products ?? []).map((p) => ({ ...p, stock_count: counts[p.id] || 0, in_stock: (counts[p.id] || 0) > 0 })),
+  );
 }
 
 async function library(customerId: string) {

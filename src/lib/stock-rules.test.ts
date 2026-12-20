@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBulkStockLinks, stockItemsSchema, stockLinkSchema, stockTypeSchema } from "./stock-rules";
+import { parseBulkStockLinks, sortCatalogByStock, stockItemsSchema, stockLinkSchema, stockTypeSchema } from "./stock-rules";
 
 describe("stok link", () => {
   it("menerima Email Password, Cookies, dan Link", () => {
@@ -25,5 +25,30 @@ describe("stok bulk", () => {
     const items = Array.from({ length: 201 }, (_, index) => ({ email: `akun${index}@example.com`, password: "rahasia" }));
     expect(stockItemsSchema.parse(items)).toHaveLength(201);
     expect(stockItemsSchema.safeParse([...items, ...Array.from({ length: 800 }, () => items[0])]).success).toBe(false);
+  });
+});
+
+describe("sortCatalogByStock", () => {
+  it("memindahkan produk berstok ke atas sambil menjaga display_order dan created_at", () => {
+    const input = [
+      { id: "empty-1", in_stock: false, display_order: 1, created_at: "2026-01-01T00:00:00Z" },
+      { id: "stock-2", in_stock: true, display_order: 3, created_at: "2026-01-02T00:00:00Z" },
+      { id: "empty-2", in_stock: false, display_order: 2, created_at: "2026-01-01T00:00:00Z" },
+      { id: "stock-1b", in_stock: true, display_order: 2, created_at: "2026-01-03T00:00:00Z" },
+      { id: "stock-1a", in_stock: true, display_order: 2, created_at: "2026-01-01T00:00:00Z" },
+    ];
+    const sorted = sortCatalogByStock(input);
+    expect(sorted.map((item) => item.id)).toEqual(["stock-1a", "stock-1b", "stock-2", "empty-1", "empty-2"]);
+    expect(input.map((item) => item.id)).toEqual(["empty-1", "stock-2", "empty-2", "stock-1b", "stock-1a"]);
+  });
+
+  it("menangani array kosong dan display_order null", () => {
+    expect(sortCatalogByStock([])).toEqual([]);
+    const items = [
+      { id: "out-null", in_stock: false, display_order: null, created_at: "2026-01-01T00:00:00Z" },
+      { id: "in-high", in_stock: true, display_order: 5, created_at: "2026-01-01T00:00:00Z" },
+      { id: "in-null", in_stock: true, display_order: null, created_at: "2026-01-01T00:00:00Z" },
+    ];
+    expect(sortCatalogByStock(items).map((item) => item.id)).toEqual(["in-null", "in-high", "out-null"]);
   });
 });
