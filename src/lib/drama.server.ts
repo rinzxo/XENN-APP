@@ -175,13 +175,6 @@ async function fetchRsc(pathWithQuery: string, lang: "id" | "en"): Promise<strin
   return await res.text();
 }
 
-function slugToTitle(slug: string): string {
-  return slug
-    .replace(/[-_]+/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .trim();
-}
-
 export function extractDramaSlugsFromSitemap(xml: string, lang: "id" | "en"): string[] {
   const re =
     lang === "id"
@@ -211,42 +204,31 @@ async function meloloSitemapSlugs(lang: "id" | "en"): Promise<string[]> {
   });
 }
 
+async function hydrateSlugs(slugs: string[], lang: "id" | "en", batchSize = 12): Promise<DramaItem[]> {
+  const results: DramaItem[] = [];
+  for (let i = 0; i < slugs.length; i += batchSize) {
+    const chunk = slugs.slice(i, i + batchSize);
+    const settled = await Promise.all(chunk.map((slug) => meloloDetail(slug, lang).catch(() => null)));
+    for (const detail of settled) {
+      if (!detail || !detail.cover) continue;
+      const { episodes: _eps, ...summary } = detail;
+      results.push(summary);
+    }
+  }
+  return results;
+}
+
 export async function meloloHome(lang: "id" | "en" = "id"): Promise<DramaItem[]> {
-  return cached(`drama:melolo:home:${lang}`, 10 * 60_000, async () => {
+  return cached(`drama:melolo:home:${lang}`, 15 * 60_000, async () => {
     const [rsc, sitemapSlugs] = await Promise.all([
       fetchRsc("/", lang).catch(() => ""),
       meloloSitemapSlugs(lang).catch(() => []),
     ]);
-    const featured = rsc ? collectDramasFromRsc(rsc) : [];
+    const featured = rsc ? collectDramasFromRsc(rsc).filter((d) => Boolean(d.cover)) : [];
     const seen = new Set(featured.map((d) => d.slug));
-
-    // Hydrate 12 additional dramas from sitemap in parallel so Home has rich covers + 50+ browseable titles
-    const extraSlugs = sitemapSlugs.filter((s) => !seen.has(s)).slice(0, 53);
-    const toHydrate = extraSlugs.slice(0, 12);
-    const hydrated = await Promise.all(
-      toHydrate.map((slug) => meloloDetail(slug, lang).catch(() => null)),
-    );
-    const out: DramaItem[] = [...featured];
-    for (let i = 0; i < extraSlugs.length; i++) {
-      const slug = extraSlugs[i]!;
-      const detail = i < hydrated.length ? hydrated[i] : null;
-      if (detail) {
-        // Strip episode list from home payload to keep response lightweight
-        const { episodes: _eps, ...summary } = detail;
-        out.push(summary);
-      } else {
-        out.push({
-          slug,
-          name: slugToTitle(slug),
-          cover: "",
-          rating: null,
-          total_episodes: null,
-          genres: [],
-          short_desc: "",
-        });
-      }
-    }
-    return out;
+    const extraSlugs = sitemapSlugs.filter((s) => !seen.has(s)).slice(0, 24);
+    const hydrated = await hydrateSlugs(extraSlugs, lang, 12);
+    return [...featured, ...hydrated];
   });
 }
 
@@ -275,34 +257,14 @@ export async function meloloSearch(query: string, lang: "id" | "en" = "id"): Pro
     const map = new Map<string, DramaItem>();
     for (const d of fromRsc) {
       const hay = `${d.name} ${d.slug}`.toLowerCase();
-      if (tokens.every((t) => hay.includes(t))) map.set(d.slug, d);
+      if (d.cover && tokens.every((t) => hay.includes(t))) map.set(d.slug, d);
     }
     const matchedSlugs = sitemapSlugs
       .filter((s) => !map.has(s) && tokens.every((t) => s.toLowerCase().includes(t)))
-      .slice(0, 40);
-    // Hydrate top 8 search matches with covers
-    const hydrated = await Promise.all(
-      matchedSlugs.slice(0, 8).map((slug) => meloloDetail(slug, lang).catch(() => null)),
-    );
-    for (let i = 0; i < matchedSlugs.length; i++) {
-      const slug = matchedSlugs[i]!;
-      const detail = i < hydrated.length ? hydrated[i] : null;
-      if (detail) {
-        const { episodes: _eps, ...summary } = detail;
-        map.set(slug, summary);
-      } else {
-        map.set(slug, {
-          slug,
-          name: slugToTitle(slug),
-          cover: "",
-          rating: null,
-          total_episodes: null,
-          genres: [],
-          short_desc: "",
-        });
-      }
-    }
-    return [...map.values()].slice(0, 50);
+      .slice(0, 24);
+    const hydrated = await hydrateSlugs(matchedSlugs, lang, 12);
+    for (const item of hydrated) map.set(item.slug, item);
+    return [...map.values()].slice(0, 30);
   });
 }
 
