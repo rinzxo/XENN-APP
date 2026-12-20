@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -14,9 +13,106 @@ import {
 import { WebView } from 'react-native-webview';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { showNotice } from '@/lib/notify';
 import { useThemeColors } from '@/lib/theme';
 
 const SUNTIK_ORIGIN = 'https://nftoken.comdev.cyou/';
+const SUNTIK_API_ORDER = 'https://nftoken.comdev.cyou/api/smm/order';
+
+function parseSmmOrderBody(body: string): { success: boolean; message: string; steps: string[] } {
+  const txt = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const events: Record<string, unknown>[] = [];
+  const push = (v: unknown) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) events.push(v as Record<string, unknown>);
+  };
+  try {
+    push(JSON.parse(body));
+  } catch {
+    for (const block of body.split(/\r?\n\r?\n/)) {
+      const payload = block
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith('data:'))
+        .map((l) => l.slice(5).trimStart())
+        .join('\n');
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        push(JSON.parse(payload));
+      } catch {
+        // ignore partial chunk
+      }
+    }
+  }
+  const steps: string[] = [];
+  let success: boolean | null = null;
+  let message = '';
+  for (const e of events) {
+    const msg = txt(e.message) || txt(e.error);
+    const type = txt(e.type, 30).toLowerCase();
+    if (msg && type === 'progress') {
+      if (steps[steps.length - 1] !== msg) steps.push(msg);
+      continue;
+    }
+    if (type === 'error' || e.success === false || e.status === false) {
+      success = false;
+      message = msg || 'Pesanan ditolak layanan.';
+    } else if (
+      ['success', 'done', 'complete', 'completed', 'result', 'finish'].includes(type) ||
+      e.success === true ||
+      e.status === true
+    ) {
+      const inner =
+        e.data && typeof e.data === 'object' ? (e.data as Record<string, unknown>) : null;
+      if (inner && inner.success === false) {
+        success = false;
+        message = txt(inner.message) || msg || 'Pesanan ditolak layanan.';
+      } else {
+        success = true;
+        message = msg || txt(inner?.message) || 'Pesanan berhasil dikirim.';
+      }
+    }
+  }
+  if (success === null) {
+    return {
+      success: false,
+      message: steps.length ? `Status terakhir: ${steps[steps.length - 1]}` : 'Layanan tidak mengembalikan status pesanan.',
+      steps: steps.slice(-12),
+    };
+  }
+  return { success, message, steps: steps.slice(-12) };
+}
+
+/**
+ * On native Android/iOS, send the SMM order directly from the user's device IP (no Xensyisme
+ * auth headers or cookies) so users never share a single server IP cooldown limit.
+ */
+async function submitDirectNativeSmmOrder(serviceId: number, link: string) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90_000);
+  try {
+    const res = await fetch(SUNTIK_API_ORDER, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({ serviceId, link, stream: true }),
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      const parsed = parseSmmOrderBody(text);
+      return {
+        success: false,
+        message: parsed.message || `Layanan menolak permintaan (HTTP ${res.status}).`,
+        steps: parsed.steps,
+      };
+    }
+    return parseSmmOrderBody(text);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Same crop coordinates as src/components/owner-site-frame.tsx so web iframe hides header & other tabs.
 const SITE_W = 380;
@@ -204,19 +300,24 @@ export default function ToolSuntikXenScreen() {
     if (!token || !selected) return;
     const clean = link.trim();
     if (!clean.startsWith('https://')) {
-      Alert.alert('Link Tidak Valid', 'Masukkan link target yang diawali https://');
+      showNotice('Link Tidak Valid', 'Masukkan link target yang diawali https://', { tone: 'error' });
       return;
     }
     setSubmitting(true);
     setResult(null);
     try {
-      const res = await api.suntikXenOrder(selected.id, clean, token);
-      setResult(res.result ?? { success: true, message: 'Permintaan diproses.' });
+      if (Platform.OS !== 'web') {
+        const directRes = await submitDirectNativeSmmOrder(selected.id, clean);
+        setResult(directRes);
+      } else {
+        const res = await api.suntikXenOrder(selected.id, clean, token);
+        setResult(res.result ?? { success: true, message: 'Permintaan diproses.' });
+      }
     } catch (e) {
       if (e instanceof ApiError && e.status === 502) {
         setSiteMode(true);
       } else {
-        Alert.alert('Gagal', e instanceof Error ? e.message : 'Gagal memproses Suntik Xen.');
+        showNotice('Gagal', e instanceof Error ? e.message : 'Gagal memproses Suntik Xen.', { tone: 'error' });
       }
     } finally {
       setSubmitting(false);
