@@ -19,63 +19,53 @@ Platform digital storefront, panel admin, dan aplikasi mobile native (Android & 
 
 ### 1. Arsitektur Sistem
 
-```mermaid
-flowchart TB
-    subgraph Client["Aplikasi Pengguna"]
-        WEB["Web Storefront & Admin"]
-        APP["Native App Android & iOS"]
-    end
-
-    subgraph Server["Server Web & API (Vercel)"]
-        API["Customer, Reseller v1, PPOB, Jaspay & Tools API"]
-        CACHE["Single-Flight Cache & CDN Media Cache"]
-        ADMIN_API["Admin Functions & Proxy Upload R2"]
-    end
-
-    subgraph Data["Database, Auth & Storage"]
-        DB[("Supabase Postgres (RLS & Locking SQL)")]
-        AUTH["Supabase Auth + Brevo SMTP"]
-        SB_MEDIA["Supabase Storage (Logo, Popup, Avatar)"]
-        R2["Cloudflare R2 Privat (Foto & Video Method)"]
-    end
-
-    subgraph External["Layanan Pihak Ketiga"]
-        QRIS["Kasera QRIS"]
-        H2H["Provider PPOB & Jaspay"]
-        TOOLS["NF Generator, Free Nokos, SMM & AI"]
-    end
-
-    WEB --> API
-    APP --> API
-    WEB --> ADMIN_API
-    API --> CACHE
-    CACHE --> DB
-    API --> DB
-    API --> AUTH
-    API --> SB_MEDIA
-    API --> R2
-    ADMIN_API --> DB
-    ADMIN_API --> R2
-    ADMIN_API --> SB_MEDIA
-    API --> QRIS
-    API --> H2H
-    API --> TOOLS
+```text
++-----------------------------------------------------------------------+
+|                           APLIKASI PENGGUNA                           |
+|   [ Web Storefront & Admin (/ , /admin) ]   [ Native App (mobile/) ]  |
++-----------------------------------+-----------------------------------+
+                                    | HTTPS (JSON API + Session Token)
+                                    v
++-----------------------------------------------------------------------+
+|                SERVER WEB & API (TanStack Start / Vercel)             |
+|  - Customer, Reseller v1, PPOB, Jaspay & Tools API                    |
+|  - Single-Flight Cache (30-60s) & CDN Media Cache                     |
+|  - Admin Server Functions & Proxy Upload R2 (/api/admin/method-upload)|
++-------------------+---------------------------------+-----------------+
+                    |                                 |
+                    v                                 v
++--------------------------------------+  +-----------------------------+
+|       DATABASE, AUTH & STORAGE       |  |    LAYANAN PIHAK KETIGA     |
+|  - Supabase Postgres (RLS + Locks)   |  |  - Kasera QRIS (Payment)    |
+|  - Supabase Auth + Brevo SMTP (OTP)  |  |  - Provider PPOB & Jaspay   |
+|  - Supabase Storage (Logo/Avatar)    |  |  - NF V1/V2, Nokos, SMM, AI |
+|  - Cloudflare R2 (Foto/Video Method) |  +-----------------------------+
++--------------------------------------+
 ```
 
 ### 2. Alur Kerja Pengguna (Daftar, Transaksi, Kuota, & Gift Pass)
 
-```mermaid
-flowchart LR
-    A["Daftar / Masuk (Email + Password)"] --> B["Langsung Masuk Beranda"]
-    B --> C{"Pilih Aksi"}
-    C -->|"Beli Produk / Langganan"| D["Buat Order (QRIS / Saldo)"]
-    D --> E["Locking SQL (Anti dobel stok)"]
-    E --> F["Akun Masuk Library / Aktif"]
-    C -->|"Auto Create Netflix"| G["Cek Kuota Harian WIB (10x / 50x / Unlimited)"]
-    G --> H["Generate Link NFToken (Auto-refund jika gagal)"]
-    C -->|"Paket 1 Tahun / Lifetime"| I["Dapat 3 Slot Link Gift (/gift/KODE)"]
-    I --> J["Teman Klaim Link (Aktif 7 Hari, 1x per akun)"]
-    C -->|"Trial / API Key / Tarik Referral"| K["Verifikasi Email OTP (Brevo SMTP)"]
+```text
+[ Daftar / Masuk (Email + Password) ]
+                  |
+                  v
+[ Langsung Masuk Beranda (Tanpa blokir OTP awal, kuat 3.000+ user) ]
+                  |
+                  +---> Beli Produk / Langganan
+                  |       -> Buat Order (QRIS Kasera / Saldo)
+                  |       -> Locking SQL (Anti dobel stok & saldo)
+                  |       -> Akun Masuk Library / Langganan Aktif
+                  |
+                  +---> Auto Create Netflix (NF V1 + V2)
+                  |       -> Cek Kuota Harian WIB: 10x (10h) | 50x (30h) | Unlimited (1th)
+                  |       -> Generate Link NFToken (Auto-refund kuota jika upstream gagal)
+                  |
+                  +---> Paket 1 Tahun / Lifetime
+                  |       -> Otomatis dapat 3 Slot Link Gift (/gift/GIFT-...)
+                  |       -> Teman klik link -> Klaim 7 Hari Gratis (maks 1x per akun)
+                  |
+                  +---> Klaim Trial / Buat API Key / Tarik Komisi Referral
+                          -> Verifikasi Email OTP (via Custom SMTP Brevo)
 ```
 
 ---
