@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { api, PromoPopup } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { resolveMediaUrl } from '@/lib/config';
+import { notifyLocalRestock } from '@/lib/push';
 import { NoticePayload, subscribeNotice } from '@/lib/notify';
 import { XENSY_COLORS } from '@/lib/theme';
 
@@ -65,6 +66,7 @@ export function GlobalOverlays() {
         const fresh = res.items.find((i) => !seenRestock.current.has(i.id));
         if (fresh) {
           seenRestock.current.add(fresh.id);
+          void notifyLocalRestock(fresh.name);
           setNotice({
             id: Date.now(),
             title: `Restock baru: ${fresh.name}`,
