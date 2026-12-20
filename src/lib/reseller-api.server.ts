@@ -110,7 +110,7 @@ export async function refundNfQuota(customerId: string): Promise<void> {
 
 async function authenticate(request: Request) {
   const h = request.headers.get("authorization") || "";
-  const key = h.startsWith("Bearer ") ? h.slice(7).trim() : (request.headers.get("x-api-key") || "").trim();
+  const key = /^bearer\s+/i.test(h) ? h.replace(/^bearer\s+/i, "").trim() : (request.headers.get("x-api-key") || "").trim();
   if (!(key.startsWith("XENSY_") || key.startsWith("xsk_")) || key.length > 200) return { res: err("INVALID_API_KEY", "API key tidak valid.", 401) };
   const { data: k } = await supabaseAdmin.from("api_keys").select("id, customer_id").eq("key_hash", await sha256Hex(key)).maybeSingle();
   if (!k) return { res: err("INVALID_API_KEY", "API key tidak valid.", 401) };

@@ -405,7 +405,11 @@ export const api = {
     const start = Date.now();
     const res = await fetch(`${API_BASE_URL}/api/public/v1/balance`, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'x-api-key': apiKey,
+        Accept: 'application/json',
+      },
     });
     const text = await res.text();
     let json: unknown = text;
