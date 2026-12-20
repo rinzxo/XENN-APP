@@ -125,6 +125,22 @@ export type CustomerProfile = {
   creator_verified: boolean;
 };
 
+export type DramaEpisode = {
+  episode: number;
+  url: string;
+};
+
+export type DramaItem = {
+  slug: string;
+  name: string;
+  cover: string;
+  rating: string | number | null;
+  total_episodes: number | null;
+  genres: string[];
+  short_desc: string;
+  episodes?: DramaEpisode[];
+};
+
 export type BootstrapResponse = {
   ok: true;
   settings: Record<string, unknown>;
@@ -499,6 +515,8 @@ export const api = {
   },
   freeNokos: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/free-nokos`, { body, token, timeoutMs: 30_000 }),
+  drama: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
+    requestJson<T>(`${API_BASE_URL}/api/public/drama`, { body, token, timeoutMs: 30_000 }),
   suntikXenServices: (token?: string | null) =>
     requestJson<{
       services: { id: number; label: string; category?: string; available?: boolean }[];

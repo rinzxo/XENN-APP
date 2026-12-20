@@ -17,6 +17,8 @@ import {
 
 type ToolEntry = {
   id: string;
+  hideKey?: string;
+  defaultHidden?: boolean;
   title: string;
   desc: string;
   icon: ReactNode;
@@ -72,6 +74,14 @@ const MEMBER_TOOLS: ToolEntry[] = [
     icon: <ImageIcon size={20} color="#F1F1F2" />,
     open: (r) => r.push('/tool-ai-image' as never),
   },
+  {
+    id: 'drama',
+    hideKey: 'drama',
+    title: 'Nonton Drama',
+    desc: 'Streaming drama pendek sub Indo & English di dalam app',
+    icon: <FilmIcon size={20} color="#F1F1F2" />,
+    open: (r) => r.push('/tool-drama' as never),
+  },
 ];
 
 const AUTO_CREATE_TOOLS: ToolEntry[] = [
@@ -86,6 +96,8 @@ const AUTO_CREATE_TOOLS: ToolEntry[] = [
   },
   {
     id: 'nf-auto-gen',
+    hideKey: 'nf_xen_v2',
+    defaultHidden: true,
     title: 'NF XEN V2',
     desc: 'Generator link versi kedua lintas negara (hCaptcha in-app)',
     icon: <SparklesIcon size={20} color="#F1F1F2" />,
@@ -106,6 +118,8 @@ const AUTO_CREATE_TOOLS: ToolEntry[] = [
   },
   {
     id: 'suntik-xen',
+    hideKey: 'suntik_xen',
+    defaultHidden: true,
     title: 'Suntik Xen',
     desc: 'SMM gratis TikTok, Instagram, dll.',
     icon: <SyringeIcon size={20} color="#F1F1F2" />,
@@ -123,6 +137,14 @@ export default function ToolsScreen() {
   const active = Boolean(reseller?.active);
   const canAutoCreate = Boolean(reseller?.capabilities?.auto_create);
   const canMethods = Boolean(reseller?.capabilities?.methods);
+  const fm = (bootstrap?.settings?.['feature_maintenance'] ?? {}) as Record<string, boolean | undefined>;
+  const isVisible = (tool: ToolEntry) => {
+    if (!tool.hideKey) return true;
+    const val = fm[tool.hideKey];
+    return typeof val === 'boolean' ? !val : !tool.defaultHidden;
+  };
+  const visibleMemberTools = MEMBER_TOOLS.filter(isVisible);
+  const visibleAutoTools = AUTO_CREATE_TOOLS.filter(isVisible);
 
   function handleOpen(tool: ToolEntry) {
     if (!customer) {
@@ -159,7 +181,7 @@ export default function ToolsScreen() {
             openSubscriptionGate({
               title: 'Langganan 1 Tahun Diperlukan',
               message:
-                'Fitur Method Eksklusif (Foto & Video) hanya untuk langganan 1 Tahun atau Lifetime.',
+                'Fitur Method Eksklusif hanya untuk langganan 1 Tahun atau Lifetime.',
               hideTrial: true,
             });
             return;
@@ -172,7 +194,7 @@ export default function ToolsScreen() {
             KHUSUS 1 TAHUN / LIFETIME
           </Text>
           <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '800', marginTop: 2 }}>
-            Method Eksklusif (Foto &amp; Video)
+            Method Eksklusif
           </Text>
           <Text style={{ color: '#8A9395', fontSize: 12, marginTop: 2 }}>
             {canMethods ? 'Akses aktif, ketuk untuk membuka' : 'Upgrade ke paket 1 Tahun untuk membuka'}
@@ -182,7 +204,7 @@ export default function ToolsScreen() {
       </Pressable>
 
       <Text style={[styles.sectionTitle, { marginTop: 4 }]}>Member Tools</Text>
-      {MEMBER_TOOLS.map((tool) => (
+      {visibleMemberTools.map((tool) => (
         <Pressable
           key={tool.id}
           onPress={() => handleOpen(tool)}
@@ -202,7 +224,7 @@ export default function ToolsScreen() {
           {canAutoCreate ? 'AKTIF' : 'MIN. 1 BULAN'}
         </Text>
       </View>
-      {AUTO_CREATE_TOOLS.map((tool) => (
+      {visibleAutoTools.map((tool) => (
         <Pressable
           key={tool.id}
           onPress={() => handleOpen(tool)}

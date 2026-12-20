@@ -105,6 +105,7 @@ export default function RootLayout() {
               <Stack.Screen name="checkout" options={{ title: 'Pembayaran QRIS' }} />
               <Stack.Screen name="library/[id]" options={{ title: 'Detail Pesanan' }} />
               <Stack.Screen name="tool-ai-image" options={{ title: 'AI Generate Gambar' }} />
+              <Stack.Screen name="tool-drama" options={{ title: 'Nonton Drama' }} />
               <Stack.Screen name="tool-free-nokos" options={{ title: 'Free Nokos Xen' }} />
               <Stack.Screen name="tool-suntik-xen" options={{ title: 'Suntik Xen' }} />
               <Stack.Screen name="tool-nf-converter" options={{ title: 'NF Converter' }} />

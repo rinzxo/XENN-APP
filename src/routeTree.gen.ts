@@ -33,6 +33,7 @@ import { Route as ToolsSuntikXenRouteImport } from './routes/tools.suntik-xen'
 import { Route as ToolsTempMailRouteImport } from './routes/tools.temp-mail'
 import { Route as ApiAdminMethodUploadRouteImport } from './routes/api/admin/method-upload'
 import { Route as ApiPublicAiImageRouteImport } from './routes/api/public/ai-image'
+import { Route as ApiPublicDramaRouteImport } from './routes/api/public/drama'
 import { Route as ApiPublicEmailquRouteImport } from './routes/api/public/emailqu'
 import { Route as ApiPublicFreeNokosRouteImport } from './routes/api/public/free-nokos'
 import { Route as ApiPublicJaspayRouteImport } from './routes/api/public/jaspay'
@@ -172,6 +173,11 @@ const ApiPublicAiImageRoute = ApiPublicAiImageRouteImport.update({
   path: '/api/public/ai-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDramaRoute = ApiPublicDramaRouteImport.update({
+  id: '/api/public/drama',
+  path: '/api/public/drama',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicEmailquRoute = ApiPublicEmailquRouteImport.update({
   id: '/api/public/emailqu',
   path: '/api/public/emailqu',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/support/': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
   '/api/public/jaspay': typeof ApiPublicJaspayRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
   '/api/public/jaspay': typeof ApiPublicJaspayRoute
@@ -376,6 +384,7 @@ export interface FileRoutesById {
   '/support/': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
   '/api/public/jaspay': typeof ApiPublicJaspayRoute
@@ -422,6 +431,7 @@ export interface FileRouteTypes {
     | '/support/'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
     | '/api/public/jaspay'
@@ -465,6 +475,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
     | '/api/public/jaspay'
@@ -509,6 +520,7 @@ export interface FileRouteTypes {
     | '/support/'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
     | '/api/public/jaspay'
@@ -552,6 +564,7 @@ export interface RootRouteChildren {
   ToolsTempMailRoute: typeof ToolsTempMailRoute
   ApiAdminMethodUploadRoute: typeof ApiAdminMethodUploadRoute
   ApiPublicAiImageRoute: typeof ApiPublicAiImageRoute
+  ApiPublicDramaRoute: typeof ApiPublicDramaRoute
   ApiPublicEmailquRoute: typeof ApiPublicEmailquRoute
   ApiPublicFreeNokosRoute: typeof ApiPublicFreeNokosRoute
   ApiPublicJaspayRoute: typeof ApiPublicJaspayRoute
@@ -742,6 +755,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAiImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/drama': {
+      id: '/api/public/drama'
+      path: '/api/public/drama'
+      fullPath: '/api/public/drama'
+      preLoaderRoute: typeof ApiPublicDramaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/emailqu': {
       id: '/api/public/emailqu'
       path: '/api/public/emailqu'
@@ -907,6 +927,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsTempMailRoute: ToolsTempMailRoute,
   ApiAdminMethodUploadRoute: ApiAdminMethodUploadRoute,
   ApiPublicAiImageRoute: ApiPublicAiImageRoute,
+  ApiPublicDramaRoute: ApiPublicDramaRoute,
   ApiPublicEmailquRoute: ApiPublicEmailquRoute,
   ApiPublicFreeNokosRoute: ApiPublicFreeNokosRoute,
   ApiPublicJaspayRoute: ApiPublicJaspayRoute,

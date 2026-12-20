@@ -8,6 +8,8 @@ import { FilmIcon, PhoneSmsIcon, SparklesIcon, SyringeIcon } from '@/components/
 
 type AutoItem = {
   id: string;
+  hideKey?: string;
+  defaultHidden?: boolean;
   title: string;
   desc: string;
   icon: ReactNode;
@@ -25,6 +27,8 @@ const ITEMS: AutoItem[] = [
   },
   {
     id: 'nf-auto-gen',
+    hideKey: 'nf_xen_v2',
+    defaultHidden: true,
     title: 'NF XEN V2',
     desc: 'Generator link versi kedua dengan pilihan negara & hCaptcha manual.',
     icon: <SparklesIcon size={22} color="#F1F1F2" />,
@@ -43,6 +47,8 @@ const ITEMS: AutoItem[] = [
   },
   {
     id: 'suntik-xen',
+    hideKey: 'suntik_xen',
+    defaultHidden: true,
     title: 'Suntik Xen',
     desc: 'SMM gratis TikTok, Instagram, dll. untuk member aktif.',
     icon: <SyringeIcon size={22} color="#F1F1F2" />,
@@ -57,6 +63,12 @@ export default function AutoCreateScreen() {
   const customer = bootstrap?.customer;
   const unlocked = Boolean(customer?.reseller.capabilities?.auto_create);
   const nfQuota = customer?.reseller.nf_quota;
+  const fm = (bootstrap?.settings?.['feature_maintenance'] ?? {}) as Record<string, boolean | undefined>;
+  const visibleItems = ITEMS.filter((item) => {
+    if (!item.hideKey) return true;
+    const val = fm[item.hideKey];
+    return typeof val === 'boolean' ? !val : !item.defaultHidden;
+  });
 
   function openItem(item: AutoItem) {
     if (!customer) {
@@ -114,7 +126,7 @@ export default function AutoCreateScreen() {
       ) : null}
 
       <View style={styles.grid}>
-        {ITEMS.map((item) => (
+        {visibleItems.map((item) => (
           <Pressable
             key={item.id}
             onPress={() => openItem(item)}
