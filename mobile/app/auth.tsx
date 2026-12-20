@@ -22,6 +22,7 @@ import Animated, {
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { API_BASE_URL, HAS_SUPABASE_CONFIG } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
@@ -32,6 +33,7 @@ const logoImg = require('../assets/images/xensyisme-logo.png');
 
 export default function AuthScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const router = useRouter();
   const { createGuest, recoverAccount, signInEmail, signUpEmail, verifyEmailOtp } = useAuth();
@@ -146,7 +148,9 @@ export default function AuthScreen() {
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: c.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets.bottom + 24) }]}
+        keyboardShouldPersistTaps="handled">
         <View style={styles.brandHeader}>
           <Image source={logoImg} style={styles.logo} />
           <Text style={styles.brandTitle}>XENSYISME</Text>

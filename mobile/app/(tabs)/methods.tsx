@@ -180,7 +180,7 @@ export default function MethodsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 120, gap: 12 },
+  content: { padding: 16, paddingBottom: 155, gap: 12 },
   backBtn: {
     alignSelf: 'flex-start',
     paddingVertical: 6,

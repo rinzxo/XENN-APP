@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -15,11 +16,13 @@ import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { XENSY_COLORS } from '@/lib/theme';
 
 const logoImg = require('../assets/images/xensyisme-logo.png');
+const rinzLogoImg = require('../assets/images/rinz-group-logo.png');
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /** Pixel-for-pixel port of #wzSplash from src/customer/app.html */
 export function XensySplash() {
+  const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(true);
 
   const overlayOpacity = useSharedValue(1);
@@ -142,7 +145,23 @@ export function XensySplash() {
 
       <Animated.Text style={[styles.tag, tagStyle]}>Pulsa · Kuota · Top Up Game</Animated.Text>
 
-      <Animated.View style={[styles.spinner, spinnerStyle]} />
+      <Animated.View
+        style={[
+          styles.spinner,
+          { bottom: Math.max(92, insets.bottom + 82) },
+          spinnerStyle,
+        ]}
+      />
+
+      <View style={[styles.devFooter, { bottom: Math.max(24, insets.bottom + 18) }]}>
+        <Text style={styles.devLabel}>DEVELOPED BY</Text>
+        <View style={styles.devBrandRow}>
+          <View style={styles.rinzBadge}>
+            <Image source={rinzLogoImg} style={styles.rinzLogo} resizeMode="contain" />
+          </View>
+          <Text style={styles.rinzName}>RINZ GROUP</Text>
+        </View>
+      </View>
     </Animated.View>
   );
 }
@@ -200,12 +219,48 @@ const styles = StyleSheet.create({
   },
   spinner: {
     position: 'absolute',
-    bottom: 70,
+    bottom: 92,
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
     borderColor: 'rgba(61, 190, 154, 0.25)',
     borderTopColor: XENSY_COLORS.primary,
+  },
+  devFooter: {
+    position: 'absolute',
+    alignItems: 'center',
+    gap: 6,
+  },
+  devLabel: {
+    color: '#6E7278',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 2,
+  },
+  devBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rinzBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    padding: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rinzLogo: {
+    width: '100%',
+    height: '100%',
+  },
+  rinzName: {
+    color: '#E5E7EB',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 2.2,
   },
 });

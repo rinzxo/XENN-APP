@@ -85,7 +85,7 @@ export function LiquidBottomNav({ state, descriptors }: TabBarProps) {
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.outer, { bottom: Math.max(14, insets.bottom + 8) }]}>
+      style={[styles.outer, { bottom: Math.max(16, insets.bottom + 14) }]}>
       <View onLayout={onLayout} style={styles.dockShell}>
         <BlurView intensity={48} tint="dark" style={styles.fill} />
         <LinearGradient

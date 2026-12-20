@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/lib/theme';
 
 const NF_CONVERTER_URL = 'https://cknetflix.vercel.app/api/check';
@@ -32,6 +33,7 @@ function netflixLoginUrl(token: string): string | undefined {
 
 export default function ToolNfConverterScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const [cookie, setCookie] = useState('');
   const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState(false);
@@ -67,7 +69,9 @@ export default function ToolNfConverterScreen() {
   const loginUrl = netflixLoginUrl(resultToken);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets.bottom + 24) }]}>
       <Text style={styles.desc}>
         Konversi cookie Netflix milikmu ke NFToken. Xensyisme tidak menyimpan cookie atau token;
         proses dilakukan langsung oleh cknetflix.vercel.app.

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiError, CatalogProduct, ResellerPlan } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { resolveMediaUrl } from '@/lib/config';
@@ -99,6 +100,7 @@ function renderGameIcon(kind: string) {
 
 export default function HomeScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 720;
   const { t } = useI18n();
@@ -579,7 +581,7 @@ export default function HomeScreen() {
         animationType="slide"
         onRequestClose={() => setSelected(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { paddingBottom: Math.max(28, insets.bottom + 20) }]}>
             <View style={styles.sheetHandle} />
             {selected ? (
               <>

@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RefreshCw } from 'lucide-react-native';
 import { WebView } from 'react-native-webview';
 import { useAuth } from '@/lib/auth';
@@ -17,6 +18,7 @@ const ZEFAME_URL = 'https://zefame.com/en/free-services';
 
 export default function ToolSuntikXenScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { bootstrap } = useAuth();
   const [reloadKey, setReloadKey] = useState(0);
@@ -42,7 +44,7 @@ export default function ToolSuntikXenScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
+    <View style={[styles.container, { backgroundColor: c.bg, paddingBottom: insets.bottom }]}>
       <View style={styles.topBar}>
         <Text style={styles.topHint} numberOfLines={1}>
           Suntik Xen · Jalur langsung dari perangkat kamu

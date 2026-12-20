@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useThemeColors } from '@/lib/theme';
@@ -18,6 +19,7 @@ type NokosMsg = { id: string; from?: string; text?: string; time?: string; codes
 
 export default function ToolFreeNokosScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
 
   const [countries, setCountries] = useState<NokosCountry[]>([]);
@@ -91,7 +93,9 @@ export default function ToolFreeNokosScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets.bottom + 24) }]}>
       <Text style={styles.desc}>
         Pilih negara → pilih nomor publik → ketuk Refresh SMS untuk melihat OTP masuk secara
         real-time. Nomor bersifat publik, jangan gunakan untuk akun pribadi/penting.

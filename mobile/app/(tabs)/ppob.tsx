@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { resolveMediaUrl } from '@/lib/config';
@@ -69,6 +70,7 @@ function makeUuid(): string {
 
 export default function PpobScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string; game?: string }>();
   const { token, bootstrap, refresh } = useAuth();
@@ -457,7 +459,7 @@ export default function PpobScreen() {
         animationType="slide"
         onRequestClose={() => setActiveOrder(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { paddingBottom: Math.max(28, insets.bottom + 20) }]}>
             {activeOrder ? (
               <>
                 <View style={styles.rowBetween}>

@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useThemeColors } from '@/lib/theme';
@@ -22,6 +23,7 @@ const RATIOS = [
 
 export default function ToolAiImageScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const [prompt, setPrompt] = useState('');
   const [ratio, setRatio] = useState<'square' | 'portrait' | 'landscape'>('square');
@@ -52,7 +54,7 @@ export default function ToolAiImageScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={styles.content}>
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets.bottom + 24) }]}>
       <Text style={styles.desc}>
         Masukkan deskripsi gambar yang kamu inginkan. Hasil gambar tidak disimpan di server.
       </Text>

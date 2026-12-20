@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, OrderPayload } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { getActiveOrder, setActiveOrder } from '@/lib/checkout-store';
@@ -20,6 +21,7 @@ import { useThemeColors } from '@/lib/theme';
 
 export default function CheckoutScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const router = useRouter();
   const { token, refresh } = useAuth();
@@ -87,7 +89,9 @@ export default function CheckoutScreen() {
   const amount = order.provider_amount ?? order.price_snapshot;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets.bottom + 24) }]}>
       <View style={styles.card}>
         <Text style={{ color: c.muted, fontSize: 12 }}>{order.order_code}</Text>
         <Text style={{ color: c.text, fontSize: 18, fontWeight: '800', marginTop: 4 }}>

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, LibraryDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
@@ -18,6 +19,7 @@ import { useThemeColors } from '@/lib/theme';
 
 export default function LibraryDetailScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { token } = useAuth();
   const params = useLocalSearchParams<{
@@ -98,7 +100,9 @@ export default function LibraryDetailScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(32, insets.bottom + 24) }]}>
       <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
         <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>{params.name || 'Detail'}</Text>
         <Text style={{ color: c.muted, fontSize: 12, marginTop: 2 }}>

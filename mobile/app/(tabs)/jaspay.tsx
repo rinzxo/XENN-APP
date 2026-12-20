@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatIdr } from '@/lib/format';
@@ -90,6 +91,7 @@ function calcUnitPrice(
 
 export default function JaspayScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token, bootstrap, refresh } = useAuth();
   const customer = bootstrap?.customer;
@@ -537,7 +539,7 @@ export default function JaspayScreen() {
         animationType="slide"
         onRequestClose={() => setActiveOrder(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { paddingBottom: Math.max(28, insets.bottom + 20) }]}>
             {activeOrder ? (
               <ScrollView contentContainerStyle={{ gap: 10 }}>
                 <View style={styles.rowBetween}>

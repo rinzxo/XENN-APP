@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useAuth } from '@/lib/auth';
 import { API_BASE_URL } from '@/lib/config';
@@ -16,6 +17,7 @@ const ALLOWED_TOOL_PATHS: Record<string, string> = {
 
 export default function ToolWebViewScreen() {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const params = useLocalSearchParams<{ tool?: string; title?: string }>();
   const toolKey = params.tool || '';
@@ -46,7 +48,7 @@ export default function ToolWebViewScreen() {
   }, [token]);
 
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
+    <View style={[styles.container, { backgroundColor: c.bg, paddingBottom: insets.bottom }]}>
       <Stack.Screen options={{ title }} />
       {!safePath ? (
         <View style={styles.center}>

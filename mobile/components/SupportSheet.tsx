@@ -102,7 +102,7 @@ export function SupportLauncherAndSheet() {
     <>
       <View
         pointerEvents="box-none"
-        style={[styles.fabStack, { bottom: Math.max(82, insets.bottom + 76) }]}>
+        style={[styles.fabStack, { bottom: Math.max(88, insets.bottom + 82) }]}>
         <Pressable
           onPress={() => openMode('cs')}
           style={({ pressed }) => [styles.csPill, pressed && { transform: [{ scale: 0.94 }] }]}>
@@ -122,7 +122,7 @@ export function SupportLauncherAndSheet() {
           style={styles.backdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
             <View style={styles.handle} />
             <View style={styles.sheetHeader}>
               <View style={styles.tabSwitch}>
