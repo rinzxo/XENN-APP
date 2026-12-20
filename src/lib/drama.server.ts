@@ -175,27 +175,134 @@ async function fetchRsc(pathWithQuery: string, lang: "id" | "en"): Promise<strin
   return await res.text();
 }
 
+function slugToTitle(slug: string): string {
+  return slug
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+export function extractDramaSlugsFromSitemap(xml: string, lang: "id" | "en"): string[] {
+  const re =
+    lang === "id"
+      ? /<loc>https:\/\/melolo\.com\/id\/dramas\/([a-zA-Z0-9_-]+)<\/loc>/g
+      : /<loc>https:\/\/melolo\.com\/dramas\/([a-zA-Z0-9_-]+)<\/loc>/g;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml)) !== null) {
+    const slug = m[1]!;
+    if (!seen.has(slug)) {
+      seen.add(slug);
+      out.push(slug);
+    }
+  }
+  return out;
+}
+
+async function meloloSitemapSlugs(lang: "id" | "en"): Promise<string[]> {
+  return cached(`drama:melolo:sitemap:${lang}`, 30 * 60_000, async () => {
+    const res = await fetch(`${BASE_URL}/sitemap/movie.xml`, {
+      headers: { "User-Agent": UA },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) return [];
+    return extractDramaSlugsFromSitemap(await res.text(), lang);
+  });
+}
+
 export async function meloloHome(lang: "id" | "en" = "id"): Promise<DramaItem[]> {
-  return cached(`drama:melolo:home:${lang}`, 120_000, async () => {
-    const rsc = await fetchRsc("/", lang);
-    return collectDramasFromRsc(rsc);
+  return cached(`drama:melolo:home:${lang}`, 10 * 60_000, async () => {
+    const [rsc, sitemapSlugs] = await Promise.all([
+      fetchRsc("/", lang).catch(() => ""),
+      meloloSitemapSlugs(lang).catch(() => []),
+    ]);
+    const featured = rsc ? collectDramasFromRsc(rsc) : [];
+    const seen = new Set(featured.map((d) => d.slug));
+
+    // Hydrate 12 additional dramas from sitemap in parallel so Home has rich covers + 50+ browseable titles
+    const extraSlugs = sitemapSlugs.filter((s) => !seen.has(s)).slice(0, 53);
+    const toHydrate = extraSlugs.slice(0, 12);
+    const hydrated = await Promise.all(
+      toHydrate.map((slug) => meloloDetail(slug, lang).catch(() => null)),
+    );
+    const out: DramaItem[] = [...featured];
+    for (let i = 0; i < extraSlugs.length; i++) {
+      const slug = extraSlugs[i]!;
+      const detail = i < hydrated.length ? hydrated[i] : null;
+      if (detail) {
+        // Strip episode list from home payload to keep response lightweight
+        const { episodes: _eps, ...summary } = detail;
+        out.push(summary);
+      } else {
+        out.push({
+          slug,
+          name: slugToTitle(slug),
+          cover: "",
+          rating: null,
+          total_episodes: null,
+          genres: [],
+          short_desc: "",
+        });
+      }
+    }
+    return out;
   });
 }
 
 export async function meloloSearch(query: string, lang: "id" | "en" = "id"): Promise<DramaItem[]> {
   const q = query.trim();
   if (!q) return [];
-  return cached(`drama:melolo:search:${lang}:${q.toLowerCase()}`, 60_000, async () => {
-    const rsc = await fetchRsc(`/search?q=${encodeURIComponent(q)}`, lang);
-    const pdIdx = rsc.indexOf('"page_data":[');
-    if (pdIdx !== -1) {
-      const arr = extractBalancedJson(rsc, pdIdx + '"page_data":'.length);
-      if (Array.isArray(arr)) {
-        const mapped = arr.map((x) => mapDrama(x)).filter((x): x is DramaItem => Boolean(x));
-        if (mapped.length > 0) return mapped;
+  return cached(`drama:melolo:search:${lang}:${q.toLowerCase()}`, 120_000, async () => {
+    const [rsc, sitemapSlugs] = await Promise.all([
+      fetchRsc(`/search?q=${encodeURIComponent(q)}`, lang).catch(() => ""),
+      meloloSitemapSlugs(lang).catch(() => []),
+    ]);
+    let fromRsc: DramaItem[] = [];
+    if (rsc) {
+      const pdIdx = rsc.indexOf('"page_data":[');
+      if (pdIdx !== -1) {
+        const arr = extractBalancedJson(rsc, pdIdx + '"page_data":'.length);
+        if (Array.isArray(arr)) {
+          fromRsc = arr.map((x) => mapDrama(x)).filter((x): x is DramaItem => Boolean(x));
+        }
+      }
+      if (!fromRsc.length) fromRsc = collectDramasFromRsc(rsc);
+    }
+
+    const qLower = q.toLowerCase();
+    const tokens = qLower.split(/\s+/).filter(Boolean);
+    const map = new Map<string, DramaItem>();
+    for (const d of fromRsc) {
+      const hay = `${d.name} ${d.slug}`.toLowerCase();
+      if (tokens.every((t) => hay.includes(t))) map.set(d.slug, d);
+    }
+    const matchedSlugs = sitemapSlugs
+      .filter((s) => !map.has(s) && tokens.every((t) => s.toLowerCase().includes(t)))
+      .slice(0, 40);
+    // Hydrate top 8 search matches with covers
+    const hydrated = await Promise.all(
+      matchedSlugs.slice(0, 8).map((slug) => meloloDetail(slug, lang).catch(() => null)),
+    );
+    for (let i = 0; i < matchedSlugs.length; i++) {
+      const slug = matchedSlugs[i]!;
+      const detail = i < hydrated.length ? hydrated[i] : null;
+      if (detail) {
+        const { episodes: _eps, ...summary } = detail;
+        map.set(slug, summary);
+      } else {
+        map.set(slug, {
+          slug,
+          name: slugToTitle(slug),
+          cover: "",
+          rating: null,
+          total_episodes: null,
+          genres: [],
+          short_desc: "",
+        });
       }
     }
-    return collectDramasFromRsc(rsc);
+    return [...map.values()].slice(0, 50);
   });
 }
 

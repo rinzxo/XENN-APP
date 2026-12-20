@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { collectDramasFromRsc, extractBalancedJson, extractEpisodeListFromRsc } from "./drama.server";
+import {
+  collectDramasFromRsc,
+  extractBalancedJson,
+  extractDramaSlugsFromSitemap,
+  extractEpisodeListFromRsc,
+} from "./drama.server";
 
 describe("Melolo drama RSC parser", () => {
   it("extracts balanced JSON objects with escaped quotes", () => {
@@ -31,5 +36,15 @@ describe("Melolo drama RSC parser", () => {
       { episode: 1, url: "https://vid.example/1.mp4" },
       { episode: 2, url: "https://vid.example/2.mp4" },
     ]);
+  });
+
+  it("extracts language-scoped drama slugs from Melolo movie.xml sitemap", () => {
+    const xml = `
+      <loc>https://melolo.com/id/dramas/bos-dingin</loc>
+      <loc>https://melolo.com/id/dramas/cinta-ceo</loc>
+      <loc>https://melolo.com/dramas/english-only</loc>
+    `;
+    expect(extractDramaSlugsFromSitemap(xml, "id")).toEqual(["bos-dingin", "cinta-ceo"]);
+    expect(extractDramaSlugsFromSitemap(xml, "en")).toEqual(["english-only"]);
   });
 });
