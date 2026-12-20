@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { localCorsPreflight, withLocalCors } from "@/lib/cors.server";
 import { z } from "zod";
 import { SUNTIK_ORIGIN, readSmmOrder, readSmmServices, validSmmLink } from "@/lib/suntik-xen";
 
@@ -11,7 +12,7 @@ async function checkAccess(request: Request) {
     const { getCustomer } = await import("@/lib/customer-api.server");
     const { membershipState } = await import("@/lib/reseller-api.server");
     const me = await getCustomer(request);
-    const gate = me ? await membershipState(me.id, "tools") : null;
+    const gate = me ? await membershipState(me.id, "tools", "auto_create") : null;
     return gate?.allowed ? null : Response.json({ error: gate?.message ?? "Khusus Reseller. Silahkan join Reseller." }, { status: 403, headers });
   } catch (error) {
     console.error("[suntik-xen] access check failed", error);
@@ -22,7 +23,8 @@ async function checkAccess(request: Request) {
 export const Route = createFileRoute("/api/public/suntik-xen")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
+      OPTIONS: async ({ request }) => localCorsPreflight(request),
+      GET: async ({ request }) => withLocalCors(request, await (async () => {
         const denied = await checkAccess(request); if (denied) return denied;
         try {
           const res = await fetch(`${SUNTIK_ORIGIN}/api/smm/services`, { signal: AbortSignal.timeout(15000), redirect: "manual" });
@@ -33,8 +35,8 @@ export const Route = createFileRoute("/api/public/suntik-xen")({
         } catch {
           return Response.json({ services: [], error: "Daftar layanan belum dapat dimuat." }, { status: 502, headers });
         }
-      },
-      POST: async ({ request }) => {
+      })()),
+      POST: async ({ request }) => withLocalCors(request, await (async () => {
         const denied = await checkAccess(request); if (denied) return denied;
         const parsed = input.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return Response.json({ error: "Pilih layanan dan isi link https yang benar." }, { status: 400, headers });
@@ -65,7 +67,7 @@ export const Route = createFileRoute("/api/public/suntik-xen")({
         } catch {
           return Response.json({ error: "Layanan sedang tidak tersedia." }, { status: 502, headers });
         }
-      },
+      })()),
     },
   },
 });

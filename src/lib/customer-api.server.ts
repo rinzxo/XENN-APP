@@ -14,9 +14,9 @@ import { payConfig, payCreate } from "./kasera.server";
 import { accountsTxt, MINIMUM_TOTAL } from "./purchase-rules";
 import { checkOrderWithProvider, syncPendingOrders } from "./orders.server";
 import { publicSupportContacts } from './support-rules';
-import { currentPaidMembership, effectivePlanPrice, TRIAL_DAILY_LIMIT } from "./reseller-rules";
+import { currentPaidMembership, effectivePlanPrice, membershipCapabilities, nfQuotaExceededMessage, planCapabilities, TRIAL_DAILY_LIMIT } from "./reseller-rules";
 import { featureClosed, maintenanceMessage } from "./feature-rules";
-import { cached } from "./shared-cache.server";
+import { allowMemoryRateLimit, cached } from "./shared-cache.server";
 
 const ALLOWED_ICONS = new Set([
   "",
@@ -27,7 +27,27 @@ const ALLOWED_ICONS = new Set([
 
 const COOKIE = "xensy_t";
 
-type Customer = { id: string; display_name: string; icon_url: string; created_at: string; email: string | null; auth_user_id: string | null; last_seen_at?: string | null };
+type Customer = { id: string; display_name: string; icon_url: string; created_at: string; email: string | null; auth_user_id: string | null; last_seen_at?: string | null; balance?: number | null; email_verified_at?: string | null };
+
+export function isCustomerEmailVerified(me: Pick<Customer, "email" | "email_verified_at">): boolean {
+  if (!me.email) return false;
+  return Boolean(me.email_verified_at || OWNER_EMAILS.has(me.email.toLowerCase()));
+}
+
+// Per-instance throttle & login single-flight maps to avoid redundant DB writes and token-clobber races under spike load.
+const pendingSyncAt = new Map<string, number>();
+type LoginResult = { token: string; is_new: boolean; referral_bonus: number; at: number };
+const loginInFlight = new Map<string, Promise<LoginResult>>();
+const recentLogins = new Map<string, LoginResult>();
+
+function pruneMap<K, V>(map: Map<K, V>, maxSize: number, isExpired: (v: V) => boolean) {
+  if (map.size < maxSize) return;
+  for (const [k, v] of map) {
+    if (isExpired(v)) map.delete(k);
+    if (map.size < maxSize * 0.8) break;
+  }
+  if (map.size >= maxSize) map.clear();
+}
 
 /** Owner Google accounts: always receive a lifetime subscription on sign-in. */
 export const OWNER_EMAILS = new Set(["xenoharuka@gmail.com", "ddesiiameliaa@gmail.com"]);
@@ -69,14 +89,19 @@ export async function getCustomer(request: Request): Promise<Customer | null> {
   if (!token || token.length < 20 || token.length > 200) return null;
   const { data } = await supabaseAdmin
     .from("customers")
-    .select("id, display_name, icon_url, created_at, email, auth_user_id, last_seen_at")
+    .select("id, display_name, icon_url, created_at, email, auth_user_id, last_seen_at, balance, email_verified_at")
     .eq("token_hash", await sha256Hex(token))
     .maybeSingle();
   return data;
 }
 
 function clientIp(request: Request) {
-  return request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
+  return (
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
 }
 
 async function rateLimit(bucket: string, max: number, windowSec: number) {
@@ -85,7 +110,7 @@ async function rateLimit(bucket: string, max: number, windowSec: number) {
 }
 
 function getSettings() {
-  return cached("settings", 15_000, loadSettings);
+  return cached("settings", 60_000, loadSettings);
 }
 
 async function loadSettings() {
@@ -97,29 +122,47 @@ async function loadSettings() {
 }
 
 async function resellerStatus(customerId: string) {
-  await supabaseAdmin
-    .from("reseller_memberships")
-    .update({ status: "expired", updated_at: new Date().toISOString() })
-    .eq("customer_id", customerId)
-    .eq("status", "active")
-    .lt("expires_at", new Date().toISOString());
-  const [{ data }, { data: tr }, { data: claimed }] = await Promise.all([
-    supabaseAdmin.from("reseller_memberships").select("plan_name_snapshot, expires_at, status").eq("customer_id", customerId).neq("source", "trial").order("created_at", { ascending: false }),
-    supabaseAdmin.from("reseller_memberships").select("expires_at").eq("customer_id", customerId).eq("source", "trial").eq("status", "active").gt("expires_at", new Date().toISOString()).limit(1),
+  const now = new Date();
+  const [{ data: allMemberships }, { data: claimed }] = await Promise.all([
+    supabaseAdmin
+      .from("reseller_memberships")
+      .select("id, plan_name_snapshot, expires_at, status, duration_days, source")
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false }),
     supabaseAdmin.from("trial_claims").select("id").eq("customer_id", customerId).limit(1),
   ]);
-  const m = currentPaidMembership(data ?? [], new Date());
-  const active = m?.status === "active" && (!m.expires_at || new Date(m.expires_at) > new Date());
+  const paidRows = (allMemberships ?? []).filter((r) => r.source !== "trial");
+  const activeTrial = (allMemberships ?? []).find(
+    (r) => r.source === "trial" && r.status === "active" && r.expires_at && new Date(r.expires_at) > now,
+  );
+  const m = currentPaidMembership(paidRows, now);
+  const active = m?.status === "active" && (!m.expires_at || new Date(m.expires_at) > now);
+  const status = active
+    ? "active"
+    : m?.status === "active" && m.expires_at && new Date(m.expires_at) <= now
+      ? "expired"
+      : m
+        ? m.status
+        : ("none" as const);
   let trial = null;
-  if (!active && tr?.[0]) {
+  if (!active && activeTrial?.expires_at) {
     const used = await trialUsedToday(customerId);
-    trial = { expires_at: tr[0].expires_at, used_today: used, limit: TRIAL_DAILY_LIMIT, remaining: Math.max(0, TRIAL_DAILY_LIMIT - used) };
+    trial = { expires_at: activeTrial.expires_at, used_today: used, limit: TRIAL_DAILY_LIMIT, remaining: Math.max(0, TRIAL_DAILY_LIMIT - used) };
+  }
+  const caps = membershipCapabilities(m, now);
+  let nf_quota = null;
+  if (active && caps.auto_create) {
+    const { getNfQuotaState } = await import("./reseller-api.server");
+    nf_quota = await getNfQuotaState(customerId, m?.duration_days ?? null).catch(() => null);
   }
   return {
     active,
-    status: m ? m.status : ("none" as const),
+    status,
     plan: m?.plan_name_snapshot,
+    duration_days: m?.duration_days ?? null,
     expires_at: m?.expires_at ?? null,
+    capabilities: caps,
+    nf_quota,
     trial,
     trial_claimed: !!claimed?.length,
   };
@@ -135,7 +178,7 @@ async function trialUsedToday(customerId: string) {
 }
 
 function publicCatalog() {
-  return cached("catalog", 10_000, loadCatalog);
+  return cached("catalog", 45_000, loadCatalog);
 }
 
 async function loadCatalog() {
@@ -191,20 +234,21 @@ async function orderPayload(orderId: string, customerId: string) {
 export async function handleCustomerAction(action: string, request: Request): Promise<Response> {
   try {
     const ip = clientIp(request);
-    if (!(await rateLimit(`ip:${ip}`, 240, 60))) return fail("Terlalu banyak permintaan. Coba lagi sebentar.", 429);
+    // CGNAT-safe IP ceiling so shared Indonesian mobile carrier IPs are not falsely 429'd during bursts.
+    if (ip !== "unknown" && !allowMemoryRateLimit(`ip:${ip}`, 900, 60)) return fail("Terlalu banyak permintaan. Coba lagi sebentar.", 429);
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (action === "restock_feed") {
-      const items = await cached("restock_feed", 15_000, async () => {
-      const { data } = await supabaseAdmin
-        .from("admin_audit_logs")
-        .select("id, created_at, safe_metadata")
-        .eq("action", "add_stock")
-        .order("created_at", { ascending: false })
-        .limit(5);
-      const items = (data ?? [])
-        .map((r) => ({ id: r.id, at: r.created_at, name: String((r.safe_metadata as Record<string, unknown> | null)?.["product_name"] ?? "") }))
-        .filter((r) => r.name);
+      const items = await cached("restock_feed", 30_000, async () => {
+        const { data } = await supabaseAdmin
+          .from("admin_audit_logs")
+          .select("id, created_at, safe_metadata")
+          .eq("action", "add_stock")
+          .order("created_at", { ascending: false })
+          .limit(5);
+        return (data ?? [])
+          .map((r) => ({ id: r.id, at: r.created_at, name: String((r.safe_metadata as Record<string, unknown> | null)?.["product_name"] ?? "") }))
+          .filter((r) => r.name);
       });
       return json({ ok: true, items });
     }
@@ -221,25 +265,56 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       return json({ ok: true, contacts: publicSupportContacts(settings['support_contacts']) });
     }
 
+    if (action === "gift_preview") {
+      if (ip !== "unknown" && !allowMemoryRateLimit(`giftprev:${ip}`, 60, 60)) return fail("Terlalu banyak permintaan. Coba lagi sebentar.", 429);
+      const rawCode = typeof body["code"] === "string" ? body["code"].trim().toUpperCase() : "";
+      if (!/^GIFT-[A-F0-9]{12}$/.test(rawCode)) return json({ ok: true, status: "invalid" });
+      const { data: pass } = await (supabaseAdmin as any)
+        .from("subscription_gift_passes")
+        .select("status, duration_days, owner_customer_id")
+        .eq("code", rawCode)
+        .maybeSingle();
+      if (!pass) return json({ ok: true, status: "invalid" });
+      const { data: owner } = await supabaseAdmin
+        .from("customers")
+        .select("display_name")
+        .eq("id", pass.owner_customer_id)
+        .maybeSingle();
+      return json({
+        ok: true,
+        status: pass.status as "available" | "claimed" | "revoked",
+        duration_days: Number(pass.duration_days ?? 7),
+        owner_name: (owner?.display_name || "Member Xensyisme").slice(0, 40),
+      });
+    }
+
     if (action === "bootstrap") {
       const [settings, catalog, plans, popups, channels, me, trials] = await Promise.all([
         getSettings(),
         publicCatalog(),
-        cached("plans", 15_000, async () => await supabaseAdmin.from("reseller_plans").select("id, name, duration_days, price, promo_price").eq("is_active", true).order("price")),
-        cached("popups", 15_000, async () => await supabaseAdmin.from("popups").select("id, title, image_url, target_url, frequency, updated_at").eq("is_active", true).order("display_order")),
-        cached("channels", 15_000, async () => await supabaseAdmin.from("channel_links").select("id, title, url").eq("is_active", true).order("display_order")),
+        cached("plans", 60_000, async () => await supabaseAdmin.from("reseller_plans").select("id, name, duration_days, price, promo_price").eq("is_active", true).order("price")),
+        cached("popups", 60_000, async () => await supabaseAdmin.from("popups").select("id, title, image_url, target_url, frequency, updated_at").eq("is_active", true).order("display_order")),
+        cached("channels", 60_000, async () => await supabaseAdmin.from("channel_links").select("id, title, url").eq("is_active", true).order("display_order")),
         getCustomer(request),
-        cached("trials", 10_000, async () => await supabaseAdmin.from("trial_campaigns").select("duration_days, max_claims, claimed_count").eq("is_active", true).order("created_at", { ascending: false })),
+        cached("trials", 30_000, async () => await supabaseAdmin.from("trial_campaigns").select("duration_days, max_claims, claimed_count").eq("is_active", true).order("created_at", { ascending: false })),
       ]);
       const offer = (trials.data ?? []).find((t) => t.claimed_count < t.max_claims);
       let customer = null;
       if (me) {
-        // Record activity at most every 5 minutes so a refresh burst doesn't write each time.
+        const nowMs = Date.now();
+        // Record activity at most every 5 minutes without blocking bootstrap reads.
         const seen = me.last_seen_at ? Date.parse(me.last_seen_at) : 0;
-        if (Date.now() - seen > 5 * 60_000) {
-          await supabaseAdmin.from("customers").update({ last_seen_at: new Date().toISOString() }).eq("id", me.id);
+        if (nowMs - seen > 5 * 60_000) {
+          void Promise.resolve(supabaseAdmin.from("customers").update({ last_seen_at: new Date(nowMs).toISOString() }).eq("id", me.id)).catch(() => {});
         }
-        await syncPendingOrders(me.id);
+        // Skip pending-order sync for brand-new accounts and throttle per customer so refresh bursts don't pile up provider calls.
+        const createdMs = me.created_at ? Date.parse(me.created_at) : 0;
+        const lastSync = pendingSyncAt.get(me.id) ?? 0;
+        if (nowMs - createdMs > 30_000 && nowMs - lastSync > 30_000) {
+          pruneMap(pendingSyncAt, 10_000, (t) => nowMs - t > 60_000);
+          pendingSyncAt.set(me.id, nowMs);
+          await syncPendingOrders(me.id);
+        }
         // Read the settled snapshot concurrently, not as three sequential round trips.
         const [reseller, items, creator] = await Promise.all([
           resellerStatus(me.id),
@@ -250,6 +325,7 @@ export async function handleCustomerAction(action: string, request: Request): Pr
           display_name: me.display_name,
           icon_url: me.icon_url,
           email: me.email,
+          email_verified: isCustomerEmailVerified(me),
           google: !!me.auth_user_id,
           joined_at: me.created_at,
           customer_id: me.id.slice(0, 8).toUpperCase(),
@@ -263,7 +339,7 @@ export async function handleCustomerAction(action: string, request: Request): Pr
         ok: true,
         settings,
         catalog,
-        plans: (plans.data ?? []).map((p) => ({ ...p, final_price: effectivePlanPrice(p) })),
+        plans: (plans.data ?? []).map((p) => ({ ...p, final_price: effectivePlanPrice(p), capabilities: planCapabilities(p.duration_days) })),
         popups: popups.data ?? [],
         channels: channels.data ?? [],
         qris_configured: payConfig().configured,
@@ -293,18 +369,20 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       if (!(await rateLimit(`recover:${ip}`, 8, 3600))) return fail("Terlalu banyak percobaan. Coba lagi nanti.", 429);
       const p = z.object({ recovery_code: z.string().trim().min(10).max(40) }).safeParse(body);
       if (!p.success) return fail("Kode pemulihan tidak valid.");
+      const normalized = p.data.recovery_code.replace(/\s+/g, "").toUpperCase();
       const { data: c } = await supabaseAdmin
         .from("customers")
         .select("id")
-        .eq("recovery_hash", await pepperHash(p.data.recovery_code.toUpperCase()))
+        .eq("recovery_hash", await pepperHash(normalized))
         .maybeSingle();
       if (!c) return fail("Kode pemulihan tidak ditemukan.");
       const token = randomToken();
       const recovery = generateRecoveryCode();
-      await supabaseAdmin
+      const { error: uErr } = await supabaseAdmin
         .from("customers")
         .update({ token_hash: await sha256Hex(token), recovery_hash: await pepperHash(recovery), updated_at: new Date().toISOString() })
         .eq("id", c.id);
+      if (uErr) throw uErr;
       return json({ ok: true, token, recovery_code: recovery }, 200, { "set-cookie": setCookie(token) });
     }
 
@@ -340,7 +418,11 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
       const pub = createClient(process.env["SUPABASE_URL"]!, key, { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } });
       const origin = new URL(request.url).origin;
-      await pub.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/masuk?mode=reset` });
+      const { error: rErr } = await pub.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/masuk?mode=reset` });
+      if (rErr) {
+        console.error("[reset_request] failed", rErr.message);
+        return fail("Gagal mengirim email reset. Coba lagi sebentar.", 502);
+      }
       return json({ ok: true });
     }
 
@@ -349,48 +431,82 @@ export async function handleCustomerAction(action: string, request: Request): Pr
     }
 
     if (action === "google_login") {
-      if (!(await rateLimit(`glogin:${ip}`, 20, 3600))) return fail("Terlalu banyak percobaan. Coba lagi nanti.", 429);
+      if (ip !== "unknown" && !allowMemoryRateLimit(`glogin-ip:${ip}`, 600, 60)) return fail("Terlalu banyak percobaan. Coba lagi sebentar.", 429);
       const at = typeof body["access_token"] === "string" ? body["access_token"] : "";
-      if (at.length < 20 || at.length > 8000) return fail("Login Google tidak valid.", 401);
+      if (at.length < 20 || at.length > 8000) return fail("Login tidak valid.", 401);
       const { data: u, error: ue } = await supabaseAdmin.auth.getUser(at);
-      if (ue || !u.user || !u.user.email) return fail("Login Google tidak valid.", 401);
+      if (ue || !u.user || !u.user.email) return fail("Login tidak valid.", 401);
       const user = u.user;
-      const email = user.email!.toLowerCase();
-      const meta = (user.user_metadata || {}) as Record<string, unknown>;
-      let { data: c } = await supabaseAdmin.from("customers").select("id").eq("auth_user_id", user.id).maybeSingle();
-      if (!c) {
-        const cur = await getCustomer(request);
-        if (cur && !cur.auth_user_id) c = { id: cur.id };
-      }
-      const token = randomToken();
-      const isNew = !c;
-      const hadAuth = Boolean(c && (await supabaseAdmin.from("customers").select("auth_user_id").eq("id", c.id).maybeSingle()).data?.auth_user_id);
-      const patch = { token_hash: await sha256Hex(token), auth_user_id: user.id, email, updated_at: new Date().toISOString() };
-      if (c) {
-        await supabaseAdmin.from("customers").update(patch).eq("id", c.id);
+      if (!allowMemoryRateLimit(`glogin-u:${user.id}`, 12, 60)) return fail("Terlalu banyak percobaan. Coba lagi sebentar.", 429);
+
+      const nowMs = Date.now();
+      const recent = recentLogins.get(user.id);
+      let result: LoginResult;
+      if (recent && nowMs - recent.at < 15_000) {
+        result = recent;
       } else {
-        const name = String(meta["full_name"] || meta["name"] || email.split("@")[0]).slice(0, 40);
-        const avatar = String(meta["avatar_url"] || meta["picture"] || "");
-        const { data: row, error } = await supabaseAdmin.from("customers")
-          .insert({ ...patch, display_name: name || "User", icon_url: /^https:\/\//.test(avatar) ? avatar.slice(0, 300) : "" })
-          .select("id").single();
-        if (error || !row) throw error;
-        c = row;
-      }
-      let referralBonus = 0;
-      if (isNew || !hadAuth) {
-        const rawRef = typeof body["referral_code"] === "string" && body["referral_code"].trim() ? body["referral_code"].trim() : typeof meta["referral_code"] === "string" ? meta["referral_code"].trim() : "";
-        if (/^XEN[A-F0-9]{8}$/i.test(rawRef)) {
-          const { data: bindRes } = await supabaseAdmin.rpc("referral_bind_signup", { _invitee: c.id, _code: rawRef.toUpperCase() });
-          if (bindRes === "bound_with_bonus") referralBonus = 800;
+        let inflight = loginInFlight.get(user.id);
+        if (!inflight) {
+          inflight = (async (): Promise<LoginResult> => {
+            const email = user.email!.toLowerCase();
+            const meta = (user.user_metadata || {}) as Record<string, unknown>;
+            let { data: c } = await supabaseAdmin.from("customers").select("id, auth_user_id").eq("auth_user_id", user.id).maybeSingle();
+            if (!c) {
+              const cur = await getCustomer(request);
+              if (cur && !cur.auth_user_id) c = { id: cur.id, auth_user_id: null };
+            }
+            const token = randomToken();
+            const isNew = !c;
+            const hadAuth = Boolean(c?.auth_user_id);
+            const patch = { token_hash: await sha256Hex(token), auth_user_id: user.id, email, updated_at: new Date().toISOString() };
+            if (c) {
+              await supabaseAdmin.from("customers").update(patch).eq("id", c.id);
+            } else {
+              const name = String(meta["full_name"] || meta["name"] || email.split("@")[0]).slice(0, 40);
+              const avatar = String(meta["avatar_url"] || meta["picture"] || "");
+              const { data: row, error } = await supabaseAdmin.from("customers")
+                .insert({ ...patch, display_name: name || "User", icon_url: /^https:\/\//.test(avatar) ? avatar.slice(0, 300) : "" })
+                .select("id, auth_user_id").single();
+              if (error || !row) {
+                // Concurrent first-time login across instances can race on auth_user_id uniqueness; recover by updating existing row.
+                if (error && "code" in error && error.code === "23505") {
+                  const { data: existing } = await supabaseAdmin.from("customers").select("id, auth_user_id").eq("auth_user_id", user.id).maybeSingle();
+                  if (!existing) throw error;
+                  await supabaseAdmin.from("customers").update(patch).eq("id", existing.id);
+                  c = existing;
+                } else {
+                  throw error;
+                }
+              } else {
+                c = row;
+              }
+            }
+            let referralBonus = 0;
+            if (isNew || !hadAuth) {
+              const rawRef = typeof body["referral_code"] === "string" && body["referral_code"].trim() ? body["referral_code"].trim() : typeof meta["referral_code"] === "string" ? meta["referral_code"].trim() : "";
+              if (/^XEN[A-F0-9]{8}$/i.test(rawRef)) {
+                const { data: bindRes } = await supabaseAdmin.rpc("referral_bind_signup", { _invitee: c.id, _code: rawRef.toUpperCase() });
+                if (bindRes === "bound_with_bonus") referralBonus = 800;
+              }
+            }
+            if (OWNER_EMAILS.has(email)) await ensureOwnerLifetime(c.id);
+            const out: LoginResult = { token, is_new: isNew, referral_bonus: referralBonus, at: Date.now() };
+            pruneMap(recentLogins, 10_000, (v) => Date.now() - v.at >= 15_000);
+            recentLogins.set(user.id, out);
+            return out;
+          })().finally(() => {
+            loginInFlight.delete(user.id);
+          });
+          loginInFlight.set(user.id, inflight);
         }
+        result = await inflight;
       }
-      if (OWNER_EMAILS.has(email)) await ensureOwnerLifetime(c.id);
+
       const pair = typeof body["pair"] === "string" ? body["pair"] : "";
       if (/^[A-Za-z0-9]{32,64}$/.test(pair)) {
-        await supabaseAdmin.from("login_pairs").upsert({ pair_hash: await sha256Hex(pair), enc_token: await encryptText(token), is_new: isNew, created_at: new Date().toISOString() });
+        await supabaseAdmin.from("login_pairs").upsert({ pair_hash: await sha256Hex(pair), enc_token: await encryptText(result.token), is_new: result.is_new, created_at: new Date().toISOString() });
       }
-      return json({ ok: true, token, is_new: isNew, referral_bonus: referralBonus }, 200, { "set-cookie": setCookie(token) });
+      return json({ ok: true, token: result.token, is_new: result.is_new, referral_bonus: result.referral_bonus }, 200, { "set-cookie": setCookie(result.token) });
     }
 
     const me = await getCustomer(request);
@@ -430,11 +546,32 @@ export async function handleCustomerAction(action: string, request: Request): Pr
 
     if (action === "new_recovery") {
       const recovery = generateRecoveryCode();
-      await supabaseAdmin.from("customers").update({ recovery_hash: await pepperHash(recovery) }).eq("id", me.id);
+      const { error: uErr } = await supabaseAdmin
+        .from("customers")
+        .update({ recovery_hash: await pepperHash(recovery), updated_at: new Date().toISOString() })
+        .eq("id", me.id);
+      if (uErr) throw uErr;
       return json({ ok: true, recovery_code: recovery });
     }
 
+    if (action === "confirm_email_verify") {
+      const at = typeof body["access_token"] === "string" ? body["access_token"] : "";
+      if (at.length < 20 || at.length > 8000) return fail("Token verifikasi tidak valid.", 401);
+      const { data: u, error: ue } = await supabaseAdmin.auth.getUser(at);
+      if (ue || !u.user || !u.user.email) return fail("Verifikasi gagal. Ulangi kode OTP.", 401);
+      if (!me.auth_user_id || u.user.id !== me.auth_user_id || u.user.email.toLowerCase() !== (me.email || "").toLowerCase()) {
+        return fail("Email verifikasi tidak cocok dengan akun yang sedang login.", 403);
+      }
+      const verifiedAt = new Date().toISOString();
+      const { error: vErr } = await supabaseAdmin.from("customers").update({ email_verified_at: verifiedAt, updated_at: verifiedAt }).eq("id", me.id);
+      if (vErr) throw vErr;
+      return json({ ok: true, email_verified: true });
+    }
+
     if (action === "claim_trial") {
+      if (!isCustomerEmailVerified(me)) {
+        return json({ ok: false, error: "EMAIL_NOT_VERIFIED", message: "Verifikasi email terlebih dahulu di menu Profil sebelum klaim trial." }, 403);
+      }
       if (!(await rateLimit(`trial:${ip}`, 3, 3600))) return fail("Terlalu banyak percobaan. Coba lagi nanti.", 429);
       const { data, error } = await supabaseAdmin.rpc("claim_trial", { _customer: me.id, _ip_hash: await pepperHash(`trial-ip:${ip}`) });
       if (error) throw error;
@@ -656,6 +793,9 @@ export async function handleCustomerAction(action: string, request: Request): Pr
         return json({ ok: true, balance: c?.balance ?? 0, total_topup: topup, total_spent: Math.max(0, spent), api_key: apiKey });
       }
       if (action === "create_api_key") {
+        if (!isCustomerEmailVerified(me)) {
+          return json({ ok: false, error: "EMAIL_NOT_VERIFIED", message: "Verifikasi email terlebih dahulu di menu Profil sebelum membuat API key." }, 403);
+        }
         if (!(await rateLimit(`apikey:${me.id}`, 5, 3600))) return fail("Terlalu sering membuat API key. Coba lagi nanti.", 429);
         const key = newApiKey();
         const row = { customer_id: me.id, key_hash: await sha256Hex(key), key_prefix: key.slice(0, 10) + "…", enc_key: await encryptText(key), created_at: new Date().toISOString(), last_used_at: null };
@@ -693,9 +833,135 @@ export async function handleCustomerAction(action: string, request: Request): Pr
     }
 
     if (action === "tool_access") {
+      const { getNfQuotaState, membershipState } = await import("./reseller-api.server");
+      const cap =
+        body["cap"] === "auto_create" || body["cap"] === "methods" || body["cap"] === "gift_passes"
+          ? body["cap"]
+          : undefined;
+      const gate = await membershipState(me.id, "tools", cap);
+      if (!gate.allowed) return json({ ok: false, error: gate.code, message: gate.message }, 403);
+      const nf_quota = await getNfQuotaState(me.id).catch(() => null);
+      return json({ ok: true, nf_quota });
+    }
+
+    if (action === "nf_quota_consume") {
+      const { membershipState, reserveNfQuota } = await import("./reseller-api.server");
+      const gate = await membershipState(me.id, "tools", "auto_create");
+      if (!gate.allowed) return json({ ok: false, error: gate.code, message: gate.message }, 403);
+      const quota = await reserveNfQuota(me.id);
+      if (!quota.ok) {
+        return json(
+          {
+            ok: false,
+            error: "NF_QUOTA_EXCEEDED",
+            message: nfQuotaExceededMessage(quota.limit),
+            nf_quota: { used: quota.used, limit: quota.limit, remaining: quota.remaining },
+          },
+          429,
+        );
+      }
+      return json({ ok: true, nf_quota: { used: quota.used, limit: quota.limit, remaining: quota.remaining } });
+    }
+
+    if (action === "gift_passes") {
       const { membershipState } = await import("./reseller-api.server");
-      const gate = await membershipState(me.id, "tools");
-      return gate.allowed ? json({ ok: true }) : json({ ok: false, error: gate.code, message: gate.message }, 403);
+      const gate = await membershipState(me.id, undefined, "gift_passes");
+      if (!gate.allowed) return json({ ok: false, error: gate.code, message: gate.message }, 403);
+      const now = new Date();
+      const { data: mRows } = await supabaseAdmin
+        .from("reseller_memberships")
+        .select("id, status, expires_at, duration_days, source")
+        .eq("customer_id", me.id)
+        .neq("source", "trial")
+        .order("created_at", { ascending: false });
+      const activeM = currentPaidMembership(mRows ?? [], now);
+      if (!activeM) return json({ ok: false, error: "NOT_RESELLER", message: "Langganan aktif tidak ditemukan." }, 403);
+      await (supabaseAdmin as any).rpc("ensure_gift_passes", { _customer: me.id, _membership: activeM.id });
+      const { data: passes, error: pErr } = await (supabaseAdmin as any)
+        .from("subscription_gift_passes")
+        .select("id, slot_index, code, duration_days, status, claimed_by_customer_id, claimed_at")
+        .eq("owner_customer_id", me.id)
+        .eq("source_membership_id", activeM.id)
+        .order("slot_index", { ascending: true });
+      if (pErr) throw pErr;
+      const claimedIds = (passes ?? [])
+        .map((p: { claimed_by_customer_id: string | null }) => p.claimed_by_customer_id)
+        .filter((x: string | null): x is string => Boolean(x));
+      const names = new Map<string, string>();
+      if (claimedIds.length) {
+        const { data: custs } = await supabaseAdmin.from("customers").select("id, display_name").in("id", claimedIds);
+        for (const c of custs ?? []) names.set(c.id, c.display_name || "Member");
+      }
+      return json({
+        ok: true,
+        passes: (passes ?? []).map((p: any) => ({
+          id: p.id,
+          slot_index: Number(p.slot_index),
+          code: p.code,
+          duration_days: Number(p.duration_days ?? 7),
+          status: p.status,
+          claimed_by_name: p.claimed_by_customer_id ? names.get(p.claimed_by_customer_id) ?? "Member" : null,
+          claimed_at: p.claimed_at ?? null,
+        })),
+      });
+    }
+
+    if (action === "claim_gift_pass") {
+      if (!(await rateLimit(`claim-gift:${me.id}`, 10, 3600))) return fail("Terlalu banyak percobaan. Coba lagi nanti.", 429);
+      const raw = typeof body["code"] === "string" ? body["code"].trim() : "";
+      const extracted = raw.match(/GIFT-[A-F0-9]{12}/i)?.[0]?.toUpperCase() ?? "";
+      if (!extracted) return fail("Kode atau link gift tidak valid.", 400);
+      const { data, error } = await (supabaseAdmin as any).rpc("claim_gift_pass", {
+        _customer: me.id,
+        _code: extracted,
+      });
+      if (error) throw error;
+      const r = data as { ok?: boolean; error?: string; days?: number; expires_at?: string };
+      if (!r?.ok) {
+        const msg: Record<string, string> = {
+          NOT_FOUND: "Link gift tidak ditemukan atau tidak valid.",
+          ALREADY_USED: "Link gift ini sudah diklaim oleh orang lain.",
+          SELF_CLAIM: "Kamu tidak bisa mengklaim link gift milik sendiri.",
+          EMAIL_ACCOUNT_REQUIRED: "Masuk atau daftar menggunakan akun email terlebih dahulu untuk klaim gift.",
+          ALREADY_CLAIMED_BEFORE: "Akun kamu sudah pernah mengklaim Gift Pass sebelumnya (maksimal 1x per akun).",
+          ALREADY_SUBSCRIBED: "Akun kamu sedang memiliki langganan aktif. Gift 7 Hari hanya untuk akun yang belum berlangganan.",
+        };
+        return json({ ok: false, error: r?.error || "CLAIM_FAILED", message: msg[r?.error || ""] || "Gagal mengklaim gift pass." }, 400);
+      }
+      return json({ ok: true, days: r.days ?? 7, expires_at: r.expires_at ?? null, reseller: await resellerStatus(me.id) });
+    }
+
+    if (action === "methods") {
+      const { membershipState } = await import("./reseller-api.server");
+      const gate = await membershipState(me.id, undefined, "methods");
+      if (!gate.allowed) return json({ ok: false, error: gate.code, message: gate.message }, 403);
+      const { signMethodMediaUrl } = await import("./r2.server");
+      const { rows, mediaRows } = await cached("methods_raw", 30_000, async () => {
+        const [{ data: mRows, error: mErr }, { data: mmRows, error: mmErr }] = await Promise.all([
+          supabaseAdmin.from("methods").select("id, title, description, display_order, created_at, updated_at").eq("is_active", true).order("display_order").order("created_at", { ascending: false }),
+          supabaseAdmin.from("method_media").select("id, method_id, media_type, storage_provider, storage_path, mime_type, caption, display_order, created_at").order("display_order").order("created_at"),
+        ]);
+        if (mErr || mmErr) throw mErr ?? mmErr;
+        return { rows: mRows ?? [], mediaRows: mmRows ?? [] };
+      });
+      const signed = await Promise.all(
+        mediaRows.map(async (m) => ({
+          m,
+          url: await signMethodMediaUrl(m.storage_provider, m.storage_path, 300),
+        })),
+      );
+      const byMethod = new Map<string, { id: string; media_type: string; url: string; mime_type: string; caption: string }[]>();
+      for (const { m, url } of signed) {
+        if (!url) continue;
+        const list = byMethod.get(m.method_id) ?? [];
+        list.push({ id: m.id, media_type: m.media_type, url, mime_type: m.mime_type, caption: m.caption });
+        byMethod.set(m.method_id, list);
+      }
+      return json({
+        ok: true,
+        watermark: me.id.slice(0, 8).toUpperCase(),
+        methods: rows.map((r) => ({ ...r, media: byMethod.get(r.id) ?? [] })),
+      });
     }
 
     return fail("Aksi tidak dikenal.", 404);

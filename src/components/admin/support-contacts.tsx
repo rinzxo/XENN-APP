@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { listSupportContacts, saveSupportContacts } from "@/lib/support.functions";
 import { telegramUsername, type SupportContact } from "@/lib/support-rules";
-import { PageHeader, Loading, errMsg } from "./kit";
+import { PageHeader, Loading, errMsg, Spin } from "./kit";
 
 export function SupportContacts() {
   const list = useServerFn(listSupportContacts);
@@ -127,7 +127,7 @@ export function SupportContacts() {
       )}
       {contacts && (
         <Button onClick={submit} disabled={busy}>
-          <Save />
+          {busy ? <Spin /> : <Save />}
           {busy ? "Menyimpan..." : "Simpan CS Admin"}
         </Button>
       )}

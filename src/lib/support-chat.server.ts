@@ -1,6 +1,7 @@
 import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 import { getCustomer } from "./customer-api.server";
+import { isLocalDevOrigin } from "./cors.server";
 import { needsAdminHelp, STORE_GUIDE } from "./support-rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -25,7 +26,7 @@ function failure(error: unknown) {
 }
 export async function handleSupportChat(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin)
+  if (origin && origin !== new URL(request.url).origin && !isLocalDevOrigin(origin))
     return Response.json({ error: "Permintaan tidak diizinkan." }, { status: 403 });
   const customer = await getCustomer(request);
   if (!customer)

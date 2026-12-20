@@ -1,11 +1,16 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadImage } from "@/lib/admin.functions";
 
 export const rupiah = (n: number | null | undefined) => "Rp" + Number(n || 0).toLocaleString("id-ID");
 export const fmt = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+
+export function Spin({ className = "size-3.5" }: { className?: string }) {
+  return <Loader2 className={`shrink-0 animate-spin ${className}`} aria-hidden="true" />;
+}
 
 export function errMsg(e: unknown) {
   const m = e instanceof Error ? e.message : String(e);
@@ -75,15 +80,18 @@ export function copy(text: string, msg = "Disalin!") {
   navigator.clipboard.writeText(text).then(() => toast.success(msg), () => toast.error("Gagal menyalin"));
 }
 
-/** Image picker: upload a file directly, or paste an image URL. */
+/** Image picker: upload a file directly with live busy overlay, or paste an image URL. */
 export function ImageInput({ value, onChange, folder }: { value: string; onChange: (v: string) => void; folder: "logos" | "popups" }) {
   const up = useServerFn(uploadImage);
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [uploadedOk, setUploadedOk] = useState(false);
+
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     if (f.size > 5 * 1024 * 1024) { toast.error("Ukuran gambar maksimal 5MB."); return; }
     setBusy(true);
+    setUploadedOk(false);
     try {
       const dataUrl = await new Promise<string>((res, rej) => {
         const r = new FileReader();
@@ -93,7 +101,9 @@ export function ImageInput({ value, onChange, folder }: { value: string; onChang
       });
       const { url } = await up({ data: { folder, dataUrl } });
       onChange(url);
+      setUploadedOk(true);
       toast.success("Gambar berhasil diunggah");
+      setTimeout(() => setUploadedOk(false), 3000);
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -103,17 +113,32 @@ export function ImageInput({ value, onChange, folder }: { value: string; onChang
   };
   return (
     <div className="flex items-start gap-3">
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
+      <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
         {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-[10px] text-muted-foreground">Kosong</span>}
+        {busy && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-[2px]">
+            <Spin className="size-5 text-primary" />
+          </div>
+        )}
       </div>
       <div className="flex-1 space-y-2">
         <input className="x-input" placeholder="https://... (link gambar / image to url)" value={value} onChange={(e) => onChange(e.target.value.trim())} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="x-btn-ghost" disabled={busy} onClick={() => ref.current?.click()}>
-            {busy ? "Mengunggah..." : "Upload Gambar"}
+            {busy ? <><Spin /> Mengunggah...</> : "Upload Gambar"}
           </button>
-          {value && <button type="button" className="x-btn-ghost" onClick={() => onChange("")}>Hapus</button>}
+          {value && <button type="button" className="x-btn-ghost" disabled={busy} onClick={() => onChange("")}>Hapus</button>}
+          {uploadedOk && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+              <Check className="size-3.5" /> Terunggah
+            </span>
+          )}
         </div>
+        {busy && (
+          <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
+            <div className="h-full w-2/3 animate-pulse rounded-full bg-primary" />
+          </div>
+        )}
         <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { localCorsPreflight, withLocalCors } from "@/lib/cors.server";
 
 // AI image generation/editing for the Tools menu. Reseller-only, rate limited per IP, nothing is stored.
 const hits = new Map<string, number[]>();
@@ -7,7 +8,8 @@ const SIZES = { square: "1024x1024", portrait: "1024x1536", landscape: "1536x102
 export const Route = createFileRoute("/api/public/ai-image")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      OPTIONS: async ({ request }) => localCorsPreflight(request),
+      POST: async ({ request }) => withLocalCors(request, await (async () => {
         const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "anon";
         const now = Date.now();
         const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
@@ -43,7 +45,7 @@ export const Route = createFileRoute("/api/public/ai-image")({
           console.error("ai-image", e);
           return Response.json({ error: "Gagal membuat gambar. Coba lagi." }, { status: 502 });
         }
-      },
+      })()),
     },
   },
 });

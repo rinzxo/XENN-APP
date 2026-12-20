@@ -48,35 +48,86 @@ function Masuk() {
   const [capAns, setCapAns] = useState("");
   const done = useRef(false);
   const recovering = useRef(false);
+  const [verifyMode, setVerifyMode] = useState(false);
 
   async function finish(accessToken: string) {
     if (done.current || recovering.current) return;
-    done.current = true; setBusy(true);
-    const headers: Record<string, string> = { "content-type": "application/json" };
-    const t = localStorage.getItem("xensy_token");
-    if (t) headers["authorization"] = "Bearer " + t;
-    const savedRef = (refCode || localStorage.getItem("xensy_signup_ref") || "").trim().toUpperCase();
-    const res = await fetch("/api/public/c/google_login", { method: "POST", headers, body: JSON.stringify({ access_token: accessToken, ...(savedRef ? { referral_code: savedRef } : {}) }) });
-    const data = await res.json().catch(() => ({ ok: false }));
-    if (!data.ok) { done.current = false; setBusy(false); setErr(data.error || "Gagal masuk. Coba lagi."); return; }
-    localStorage.setItem("xensy_token", data.token);
-    localStorage.removeItem("xensy_signup_ref");
-    await supabase.auth.signOut({ scope: "local" });
-    location.replace(data.is_new ? "/#setup" : "/#profile");
+    done.current = true; setBusy(true); setErr("");
+    try {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      const t = localStorage.getItem("xensy_token");
+      if (t) headers["authorization"] = "Bearer " + t;
+      const savedRef = (refCode || localStorage.getItem("xensy_signup_ref") || "").trim().toUpperCase();
+      const payload = JSON.stringify({ access_token: accessToken, ...(savedRef ? { referral_code: savedRef } : {}) });
+      let data: { ok?: boolean; token?: string; is_new?: boolean; error?: string } = { ok: false };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 20_000);
+        try {
+          const res = await fetch("/api/public/c/google_login", { method: "POST", headers, body: payload, signal: ac.signal });
+          data = await res.json().catch(() => ({ ok: false }));
+          if (data.ok) break;
+          if (attempt === 0 && (res.status === 429 || res.status >= 500)) {
+            await new Promise((r) => setTimeout(r, 800 + Math.floor(Math.random() * 700)));
+            continue;
+          }
+          break;
+        } catch {
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 800 + Math.floor(Math.random() * 700)));
+            continue;
+          }
+          data = { ok: false, error: "Server sedang ramai atau koneksi terputus. Silakan coba lagi." };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      if (!data.ok || !data.token) {
+        done.current = false; setBusy(false);
+        setErr(data.error || "Gagal masuk. Coba lagi.");
+        return;
+      }
+      localStorage.setItem("xensy_token", data.token);
+      localStorage.removeItem("xensy_signup_ref");
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      const spGift = new URLSearchParams(location.search).get("gift") || localStorage.getItem("xensy_pending_gift") || "";
+      const cleanGift = spGift.trim().toUpperCase();
+      if (/^GIFT-[A-F0-9]{12}$/.test(cleanGift)) {
+        localStorage.removeItem("xensy_pending_gift");
+        location.replace(`/gift/${cleanGift}`);
+        return;
+      }
+      location.replace(data.is_new ? "/#setup" : "/#profile");
+    } catch {
+      done.current = false; setBusy(false);
+      setErr("Gagal menyelesaikan login. Silakan coba lagi.");
+    }
   }
 
   useEffect(() => {
     const sp = new URLSearchParams(location.search);
+    const urlGift = (sp.get("gift") || "").trim().toUpperCase();
+    if (/^GIFT-[A-F0-9]{12}$/.test(urlGift)) {
+      localStorage.setItem("xensy_pending_gift", urlGift);
+      setTab("daftar");
+    }
     const urlRef = (sp.get("ref") || "").trim().toUpperCase();
     if (/^XEN[A-F0-9]{8}$/i.test(urlRef)) { setRefCode(urlRef); setTab("daftar"); }
     else { const stored = localStorage.getItem("xensy_signup_ref") || ""; if (/^XEN[A-F0-9]{8}$/i.test(stored)) setRefCode(stored); }
     const isReset = sp.get("mode") === "reset" || location.hash.includes("type=recovery");
     if (isReset) { recovering.current = true; setTab("lupa"); setStep("newPass"); }
+    if (sp.get("mode") === "verify") {
+      recovering.current = true;
+      setVerifyMode(true);
+      const qEmail = (sp.get("email") || "").trim().toLowerCase();
+      if (qEmail) setEmail(qEmail);
+      setStep("verify");
+    }
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       if (e === "PASSWORD_RECOVERY") { recovering.current = true; setTab("lupa"); setStep("newPass"); return; }
       if (s?.access_token && e === "SIGNED_IN") finish(s.access_token);
     });
-    supabase.auth.getSession().then(({ data }) => { if (data.session?.access_token && !isReset) finish(data.session.access_token); });
+    supabase.auth.getSession().then(({ data }) => { if (data.session?.access_token && !isReset && sp.get("mode") !== "verify") finish(data.session.access_token); });
     return () => sub.subscription.unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -111,6 +162,19 @@ function Masuk() {
         if (data.user && data.user.identities?.length === 0) throw new Error("Email sudah terdaftar, silakan masuk.");
         if (data.session) return finish(data.session.access_token);
         setStep("verify"); setInfo("Kode verifikasi sudah dikirim ke " + em + ". Cek juga folder spam.");
+      } else if (step === "verify" && verifyMode) {
+        const { data, error } = await supabase.auth.verifyOtp({ email: em, token: code.trim(), type: "email" });
+        if (error || !data.session?.access_token) throw error ?? new Error("Kode verifikasi salah atau kedaluwarsa.");
+        const t = localStorage.getItem("xensy_token") || "";
+        const r = await fetch("/api/public/c/confirm_email_verify", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(t ? { authorization: "Bearer " + t } : {}) },
+          body: JSON.stringify({ access_token: data.session.access_token }),
+        }).then((x) => x.json());
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        if (!r?.ok) throw new Error(r?.error || "Gagal menyimpan status verifikasi.");
+        location.replace("/#profile");
+        return;
       } else if (step === "verify") {
         const { data, error } = await supabase.auth.verifyOtp({ email: em, token: code.trim(), type: "signup" });
         if (error) throw error;
@@ -181,7 +245,26 @@ function Masuk() {
             </div>
           )}
           {(step === "verify" || step === "resetCode") && (
-            <input className={input + " text-center tracking-[0.5em] text-lg font-bold"} inputMode="numeric" required maxLength={8} placeholder="Kode" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+            <div className="space-y-2">
+              {verifyMode && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setErr(""); setInfo(""); setBusy(true);
+                    try {
+                      const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+                      if (error) throw error;
+                      setInfo("Kode verifikasi dikirim ke " + email.trim().toLowerCase() + ". Cek inbox atau folder spam.");
+                    } catch (x) { setErr(msg(x instanceof Error ? x.message : String(x))); }
+                    setBusy(false);
+                  }}
+                  className="w-full rounded-xl border border-primary/40 bg-primary/10 py-2 text-xs font-semibold text-primary">
+                  Kirim Kode Verifikasi ke Email
+                </button>
+              )}
+              <input className={input + " text-center tracking-[0.5em] text-lg font-bold"} inputMode="numeric" required maxLength={8} placeholder="Kode" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+            </div>
           )}
           {tab === "lupa" && step === "form" && (
             <div className="rounded-xl border border-border bg-background p-3">
@@ -198,7 +281,7 @@ function Masuk() {
           {info && <p className="text-xs text-primary">{info}</p>}
           {err && <p role="alert" className="text-xs text-destructive">{err}</p>}
           <button type="submit" disabled={busy} className="w-full rounded-full bg-primary py-3 text-sm font-bold text-primary-foreground transition active:scale-[.98] disabled:opacity-60">
-            {busy ? "Memproses..." : step === "verify" || step === "resetCode" ? "Verifikasi Kode" : step === "newPass" ? "Simpan Kata Sandi" : tab === "masuk" ? "Masuk" : tab === "daftar" ? "Daftar & Kirim Kode" : "Kirim Kode Reset"}
+            {busy ? "Memproses..." : step === "verify" || step === "resetCode" ? "Verifikasi Kode" : step === "newPass" ? "Simpan Kata Sandi" : tab === "masuk" ? "Masuk" : tab === "daftar" ? "Daftar Sekarang" : "Kirim Kode Reset"}
           </button>
           {tab === "masuk" && step === "form" && <button type="button" onClick={() => go("lupa")} className="block w-full text-center text-xs text-muted-foreground">Lupa kata sandi?</button>}
         </form>

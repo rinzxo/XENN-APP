@@ -351,16 +351,14 @@
             -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 100%);mask-image:linear-gradient(to bottom,#000 55%,transparent 100%);
             animation:xcIn 1.4s ease-out both,xcFloat 6s ease-in-out 1.4s infinite}
         </style>
-        <img id="xcChar" src="/__l5e/assets-v1/79087c7f-8bc5-46a0-a8da-753fa10b8a2b/onboarding-character.jpg" alt="" aria-hidden="true">
+        <img id="xcChar" src="/__l5e/assets-v1/79087c7f-8bc5-46a0-a8da-753fa10b8a2b/onboarding-character.jpg" onerror="this.style.display='none'" alt="" aria-hidden="true">
         
         <div class="ios-modal relative w-full max-w-md bg-[#17181B] border border-white/10 rounded-[32px] p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
             <!-- Brand Mark -->
             <div class="text-center mb-6">
-                <h1 class="text-2xl font-bold tracking-tight flex items-center justify-center gap-1">
-                    <span class="sr-only">XENSYISME</span>
-                    <span class="block w-[150px] h-14 shrink-0 overflow-hidden">
-                        <video aria-label="XENSYISME" autoplay loop muted playsinline preload="auto" width="200" height="56" class="w-[200px] max-w-none h-14 -ml-[25px] object-cover object-[center_44%]" src="/__l5e/assets-v1/61073086-7db1-4852-a3e9-ce4ae74d10e3/xensyisme-text-transparent.webm"></video>
-                    </span>
+                <h1 class="text-2xl font-bold tracking-tight flex items-center justify-center gap-2">
+                    <img src="/icons/icon-512.png" alt="XENSYISME" class="w-8 h-8 rounded-lg object-cover">
+                    <span class="font-extrabold tracking-[0.16em] text-white">XENSYISME</span>
                     <span class="text-[8px] leading-none font-extrabold tracking-widest text-silverLight bg-white/10 px-1.5 py-1 rounded-[6px] border border-white/10 shadow-[0_0_8px_rgba(255,255,255,0.02)] transform -translate-y-[1px]">PRO</span>
                 </h1>
                 <p class="text-xs text-silverMuted mt-1">Pulsa · Kuota · Top Up Game</p>
@@ -374,7 +372,7 @@
             </div>
 
             <button type="button" onclick="goGoogleLogin()" style="background:#131314;border:1px solid #8E918F;color:#E3E3E3;padding:10px 12px" class="w-full flex items-center justify-center gap-[10px] rounded-full text-sm font-medium btn-scale mb-3"><span aria-hidden="true" class="w-[18px] h-[18px] shrink-0"><svg viewBox="0 0 24 24" fill="none" stroke="#3DBE9A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>Daftar / Masuk dengan Email</button>
-            <p class="text-center text-[11px] text-silverMuted mb-5">Daftar pakai kode verifikasi email.</p>
+            <p class="text-center text-[11px] text-silverMuted mb-5">Daftar cepat dengan email dan kata sandi.</p>
             <p class="text-center text-[11px] text-silverMuted"><a href="/privacy" class="underline hover:text-white transition-colors">Kebijakan Privasi &amp; Ketentuan Layanan</a></p>
             
             
@@ -390,14 +388,11 @@
                 <div class="flex min-w-0 items-center gap-1 group cursor-pointer">
                     <div class="w-9 h-9 shrink-0 rounded-xl bg-[#202125] border border-white/10 flex items-center justify-center shadow-sm group-hover:rotate-[15deg] group-hover:scale-110 transition-all duration-300 group-active:scale-90 relative overflow-hidden">
                         <div class="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 ease-in-out z-20 pointer-events-none"></div>
-                        <img src="/__l5e/assets-v1/9603cf4d-b784-4525-b9a2-7addd80eeb8f/xensyisme-logo.png" alt="XENSYISME Logo" class="w-full h-full object-cover relative z-10">
+                        <img src="/icons/icon-512.png" alt="XENSYISME Logo" class="w-full h-full object-cover relative z-10">
                     </div>
                     <div class="min-w-0">
-                        <div class="flex min-w-0 items-center gap-1">
-                            <span class="sr-only">XENSYISME</span>
-                            <div class="w-[108px] h-10 shrink-0 overflow-hidden">
-                                <video aria-label="XENSYISME" autoplay loop muted playsinline preload="auto" width="144" height="40" class="w-36 max-w-none h-10 -ml-[18px] object-cover object-[center_44%]" src="/__l5e/assets-v1/61073086-7db1-4852-a3e9-ce4ae74d10e3/xensyisme-text-transparent.webm"></video>
-                            </div>
+                        <div class="flex min-w-0 items-center gap-1.5">
+                            <span class="text-sm font-extrabold tracking-[0.14em] text-white">XENSYISME</span>
                             <span class="text-[7px] leading-none font-extrabold tracking-widest text-silverLight bg-white/10 px-1.5 py-[3px] rounded-[5px] border border-white/10 group-hover:bg-white/20 transition-colors shadow-[0_0_8px_rgba(255,255,255,0.05)] transform -translate-y-[1px]">PRO</span>
                         </div>
                         <p class="text-[10px] text-silverMuted">Digital Storefront</p>
@@ -428,7 +423,7 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-8 pt-6 relative">
 
             <!-- PAGE 1: HOME -->
-            <div id="page-home" class="ios-page space-y-8 absolute w-full left-0 top-0 pt-6 px-4 sm:px-8">
+            <div id="page-home" class="ios-page space-y-8 absolute w-full left-0 top-0 pt-6 pb-32 px-4 sm:px-8">
                 <!-- GREETING & HERO COMPANION SECTION -->
                 <div class="relative overflow-hidden rounded-[32px] bg-[#17181B] border border-white/10 p-6 sm:p-10 shadow-2xl transition-transform duration-500 hover:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
                     <!-- Glow effect inside hero -->
@@ -474,7 +469,7 @@
                                     <div class="h-full w-[1px] bg-white/5 absolute"></div>
                                 </div>
                                 <div class="relative z-10 w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center animate-float">
-                                    <img src="/__l5e/assets-v1/d0084db3-df38-44a2-ba6a-dfe1db2471c2/xensyisme-character.png" alt="XENSYISME Character" class="w-full h-full object-contain filter invert brightness-[1.1] drop-shadow-[0_0_15px_rgba(255,255,255,0.05)] transform scale-110 group-hover:scale-125 transition-transform duration-700">
+                                    <img src="/icons/icon-512.png" alt="XENSYISME Character" class="w-32 h-32 rounded-3xl object-contain drop-shadow-[0_0_15px_rgba(61,190,154,0.2)]">
                                 </div>
                             </div>
                         </div>
@@ -490,16 +485,17 @@
                         <button class="store-service" onclick="openPpob('ppob')"><span class="store-icon"><svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-8l1-7Z"/></svg></span><span>PPOB</span></button>
                         <button class="store-service" onclick="openJaspay()"><span class="store-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg></span><span>Jaspay</span></button>
                         <button class="store-service" onclick="openAutoCreate()"><span class="store-icon"><svg viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/><path d="M20 2v4M18 4h4"/></svg></span><span>Auto Create</span></button>
+                        <button class="store-service" onclick="openMethods()"><span class="store-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/></svg></span><span>Method</span></button>
                     </div>
                 </section>
                 <section class="store-services" aria-label="Pilihan top up game">
                     <h2>Top Up Game</h2>
                     <div class="store-game-choices">
-                        <button onclick="openPpob('game', 'Mobile Legends')" class="store-game-choice"><img src="/__l5e/assets-v1/ab6a303d-f400-4ebb-9b0a-99f4ec791b19/mobile-legends.png" alt="" width="44" height="44" loading="lazy"/><span>Mobile Legends</span></button>
-                        <button onclick="openPpob('game', 'Free Fire')" class="store-game-choice"><img src="/__l5e/assets-v1/cb3a0c71-a474-405e-894d-4e8dc145e788/free-fire.png" alt="" width="44" height="44" loading="lazy"/><span>Free Fire</span></button>
-                        <button onclick="openPpob('game', 'PUBG')" class="store-game-choice"><img src="/__l5e/assets-v1/84f3ec94-996a-47b3-a660-f284d5a7f86c/pubg.png" alt="" width="44" height="44" loading="lazy"/><span>PUBG Mobile</span></button>
-                        <button onclick="openPpob('game', 'Genshin')" class="store-game-choice"><img src="/__l5e/assets-v1/29261be2-fe61-440c-86fb-2971b2e3bdbf/genshin.png" alt="" width="44" height="44" loading="lazy"/><span>Genshin Impact</span></button>
-                        <button onclick="openPpob('game', 'Valorant')" class="store-game-choice"><img src="/__l5e/assets-v1/5b49e8e6-f5bf-4a26-bbd4-fdee4eca3c52/valorant.png" alt="" width="44" height="44" loading="lazy"/><span>Valorant</span></button>
+                        <button onclick="openPpob('game', 'Mobile Legends')" class="store-game-choice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10c3 0 4 5 5 11 .3 2-2 3-3.5 1L16 15H8l-2.5 3c-1.5 2-3.8 1-3.5-1C3 11 4 6 7 6Z"/><path d="M6 10v4M4 12h4M16 10h.01M19 13h.01"/></svg><span>Mobile Legends</span></button>
+                        <button onclick="openPpob('game', 'Free Fire')" class="store-game-choice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c2 4 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3 1-5 1-7Z"/></svg><span>Free Fire</span></button>
+                        <button onclick="openPpob('game', 'PUBG')" class="store-game-choice"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>PUBG Mobile</span></button>
+                        <button onclick="openPpob('game', 'Genshin')" class="store-game-choice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></svg><span>Genshin Impact</span></button>
+                        <button onclick="openPpob('game', 'Valorant')" class="store-game-choice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 14h3L7 5H4Zm16 0-5 10h-3l5-10h3Z"/></svg><span>Valorant</span></button>
                         <button onclick="openPpob('game', '')" class="store-game-choice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10c3 0 4 5 5 11 .3 2-2 3-3.5 1L16 15H8l-2.5 3c-1.5 2-3.8 1-3.5-1C3 11 4 6 7 6Z"/><path d="M6 10v4M4 12h4M16 10h.01M19 13h.01"/></svg><span>Game Lainnya</span></button>
                     </div>
                     <button onclick="openPpobHistory()" class="store-text-button mt-4">Riwayat Top Up <span aria-hidden="true">&rarr;</span></button>
@@ -539,7 +535,7 @@
             </div>
 
             <!-- PAGE 2: MY LIBRARY -->
-            <div id="page-library" class="hidden ios-page space-y-6 absolute w-full left-0 top-0 pt-6 px-4 sm:px-8">
+            <div id="page-library" class="hidden ios-page space-y-6 absolute w-full left-0 top-0 pt-6 pb-32 px-4 sm:px-8">
                 <div class="animate-enter" style="animation-delay: 0.1s;">
                     <h1 class="text-2xl font-bold text-white tracking-tight">MY LIBRARY</h1>
                     <p class="text-xs text-silverMuted">Kumpulan aplikasi premium yang sudah kamu beli.</p>
@@ -680,6 +676,24 @@
                     </div>
                     <p id="subStatusText" class="text-xs text-silverMuted">Kamu belum berlangganan.</p>
                 </div>
+                <div id="subGiftPassBox" class="hidden bg-[#17181B] border border-[#3DBE9A]/35 rounded-3xl p-5 space-y-3 max-w-xl animate-enter" style="animation-delay: 0.17s;">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="text-sm font-bold text-white">Gift Langganan 7 Hari</span>
+                            <p class="text-[11px] text-silverMuted mt-0.5">Bagikan link akses 7 hari gratis ke 3 orang teman (khusus 1 Tahun / Lifetime).</p>
+                        </div>
+                        <span id="subGiftCountPill" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#3DBE9A]/15 text-[#3DBE9A]">3 SLOT</span>
+                    </div>
+                    <div id="subGiftPassList" class="space-y-2"></div>
+                </div>
+                <div id="subGiftClaimBox" class="hidden bg-[#17181B] border border-white/10 rounded-3xl p-5 space-y-3 max-w-xl animate-enter" style="animation-delay: 0.18s;">
+                    <span class="text-sm font-bold text-white">Punya Link / Kode Gift 7 Hari?</span>
+                    <p class="text-[11px] text-silverMuted">Tempel link atau kode GIFT dari teman paket 1 Tahun untuk langsung aktif 7 hari gratis.</p>
+                    <div class="flex gap-2">
+                        <input id="giftCodeInput" type="text" placeholder="Tempel link atau GIFT-..." class="flex-1 px-3 py-2.5 rounded-xl bg-[#101113] border border-white/10 text-xs text-white focus:outline-none focus:border-[#3DBE9A]" />
+                        <button type="button" onclick="claimGiftPassFromInput(this)" class="px-4 py-2.5 rounded-xl bg-[#3DBE9A] text-[#101113] text-xs font-extrabold">Klaim</button>
+                    </div>
+                </div>
                 <div class="bg-[#17181B] border border-white/10 rounded-3xl p-5 space-y-3 max-w-xl animate-enter" style="animation-delay: 0.2s;">
                     <div class="flex items-center justify-between">
                         <span class="text-sm font-bold text-white">Keuntungan Trial</span>
@@ -716,6 +730,16 @@
                 <div id="autoCreateContainer" class="hidden store-auto-content"></div>
             </div>
             <div id="page-jaspay" class="hidden ios-page absolute w-full left-0 top-0"><iframe id="jaspayFrame" title="Jaspay" class="store-ppob-frame"></iframe></div>
+            <div id="page-methods" class="hidden ios-page absolute w-full left-0 top-0 px-4 sm:px-8 pt-6 pb-32 space-y-6">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-[11px] font-bold tracking-widest text-[#3DBE9A] uppercase">Khusus 1 Tahun / Lifetime</p>
+                        <h1 class="text-2xl font-bold text-white">Method Eksklusif</h1>
+                    </div>
+                    <button onclick="switchTab('home')" class="px-3 py-1.5 rounded-xl bg-[#202125] border border-white/10 text-xs text-silverLight">&larr; Home</button>
+                </div>
+                <div id="methodsContainer" class="space-y-4"></div>
+            </div>
             <div id="page-profile" class="hidden ios-page absolute w-full left-0 top-0 store-profile">
                 <div class="store-profile-cover"><div class="store-profile-actions"><button onclick="openSetup(1,true)" aria-label="Ubah Nama & Foto"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5"/></svg></button></div><span class="store-profile-note">Xensyisme</span></div>
                 <div class="store-profile-identity">
@@ -733,6 +757,16 @@
                     <button onclick="document.getElementById('storeAccountDetails').classList.toggle('hidden'); setTimeout(()=>document.getElementById('pageSpacer').style.height=document.getElementById('page-profile').scrollHeight+'px',20)"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span><strong>Privasi & Akun</strong><small>Informasi dan keamanan akun</small></span><span aria-hidden="true">&rsaquo;</span></button>
                     <a href="/privacy"><svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4Z"/><path d="m9 12 2 2 4-4"/></svg><span><strong>Kebijakan Privasi &amp; Ketentuan</strong><small>Privasi data &amp; penghapusan akun</small></span><span aria-hidden="true">&rsaquo;</span></a>
                     <button onclick="openSupportWidget('cs')"><svg viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 12H2v7h4v-7H4ZM20 12h2v7h-4v-7h2ZM18 20l-3 2h-3"/></svg><span><strong>Bantuan</strong><small>Hubungi CS Xensyisme</small></span><span aria-hidden="true">&rsaquo;</span></button>
+                    <button id="profileVerifyEmailBtn" class="hidden" onclick="openEmailVerify()"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span><strong>Verifikasi Email</strong><small>Wajib untuk klaim trial, tarik komisi &amp; API Key</small></span><span aria-hidden="true">&rsaquo;</span></button>
+                    <button onclick="generateRecoveryCode()"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="3"/><path d="M11 12h10M18 12v3M21 12v2"/></svg><span><strong>Kode Pemulihan</strong><small>Buat kode untuk pindah perangkat</small></span><span aria-hidden="true">&rsaquo;</span></button>
+                    <div id="recoveryCodeBox" class="hidden mx-1 my-2 rounded-2xl border border-[#3DBE9A]/40 bg-[#101113] p-4 space-y-2">
+                        <p class="text-xs font-bold text-[#3DBE9A]">Simpan Kode Pemulihan Ini</p>
+                        <code id="recoveryCodeValue" class="block select-all rounded-xl bg-[#17181B] px-3 py-2.5 text-center font-mono text-sm font-bold tracking-wider text-white"></code>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copyToClipboard(document.getElementById('recoveryCodeValue').innerText, 'Kode pemulihan disalin!')" class="flex-1 rounded-xl bg-white py-2 text-xs font-bold text-[#101113]">Salin Kode</button>
+                            <button type="button" onclick="document.getElementById('recoveryCodeBox').classList.add('hidden')" class="rounded-xl bg-[#202125] px-4 py-2 text-xs font-semibold text-silverLight">Tutup</button>
+                        </div>
+                    </div>
                     <button id="googleLinkBtn" onclick="goGoogleLogin()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H2M14 3h7v18h-7"/></svg><span><strong>Masuk / Daftar dengan Email</strong><small>Simpan transaksi di akun kamu</small></span><span aria-hidden="true">&rsaquo;</span></button>
                     <button onclick="logoutCustomer()"><svg viewBox="0 0 24 24"><path d="M14 17l5-5-5-5M19 12H8M10 3H3v18h7"/></svg><span><strong>Keluar</strong></span><span aria-hidden="true">&rsaquo;</span></button>
                 </div>
@@ -1315,9 +1349,10 @@
             try {
                 const res = await fetch(API + action, { method: 'POST', headers, credentials: 'same-origin', body: JSON.stringify(body || {}) });
                 const data = await res.json().catch(() => ({ ok: false, error: 'Terjadi kesalahan.' }));
+                if (data && typeof data === 'object' && !('status' in data)) data.status = res.status || 200;
                 return data;
             } catch (e) {
-                return { ok: false, error: 'Koneksi bermasalah. Periksa internet kamu.' };
+                return { ok: false, status: 0, error: 'Koneksi bermasalah. Periksa internet kamu.' };
             }
         }
 
@@ -1361,6 +1396,9 @@
             state.trial = (c.reseller && c.reseller.trial) || null;
             state.library = c.library || [];
             state.email = c.email || '';
+            state.emailVerified = !!c.email_verified;
+            const vb = document.getElementById('profileVerifyEmailBtn');
+            if (vb) vb.classList.toggle('hidden', !state.email || state.emailVerified);
             state.google = !!c.google;
             state.joinedAt = c.joined_at || '';
             state.customerId = c.customer_id || '';
@@ -1368,16 +1406,31 @@
             state.creatorVerified = !!c.creator_verified;
         }
 
-        document.addEventListener('DOMContentLoaded', async () => {
-            document.querySelectorAll('.icon-opt-card img').forEach(img => {
-                if (img.complete && img.naturalWidth) cleanIconBackground(img);
-                else img.addEventListener('load', () => cleanIconBackground(img), { once: true });
-            });
-            document.getElementById('productsGrid').innerHTML = '<div class="col-span-full text-center py-10 text-xs text-silverMuted animate-pulse">Memuat katalog...</div>';
-            const data = await api('bootstrap');
+        async function bootstrapStore() {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = '<div class="col-span-full text-center py-10 text-xs text-silverMuted animate-pulse">Memuat katalog...</div>';
+            let data = { ok: false, status: 0, error: 'Gagal memuat data.' };
+            for (let attempt = 0; attempt < 3; attempt++) {
+                data = await api('bootstrap');
+                if (data.ok) break;
+                const retryable = !data.status || data.status === 429 || data.status >= 500;
+                if (!retryable || attempt === 2) break;
+                const delay = (attempt === 0 ? 700 : 1600) + Math.floor(Math.random() * 800);
+                await new Promise(r => setTimeout(r, delay));
+            }
             if (!data.ok) {
-                document.getElementById('productsGrid').innerHTML = '';
                 showToast(data.error || 'Gagal memuat data.', true);
+                // Keep logged-in users out of onboarding/login screen during transient 429/5xx/network spikes.
+                if (getToken() && data.status !== 401) {
+                    const onboardingEl = document.getElementById('onboardingView');
+                    const mainEl = document.getElementById('mainView');
+                    onboardingEl.classList.add('hidden');
+                    mainEl.classList.remove('hidden');
+                    mainEl.style.opacity = '1';
+                    grid.innerHTML = '<div class="col-span-full text-center py-10 px-4 space-y-3"><p class="text-xs text-silverLight">Server sedang ramai. Sesi kamu tetap aman.</p><button type="button" onclick="bootstrapStore()" class="px-5 py-2.5 rounded-full bg-[#3DBE9A] text-[#101113] text-xs font-bold btn-scale">Coba Muat Ulang</button></div>';
+                    return;
+                }
+                grid.innerHTML = '';
                 updateUIState();
                 return;
             }
@@ -1400,6 +1453,14 @@
             if (location.hash === '#setup' && state.displayName) { history.replaceState(null, '', '/'); openSetup(1); }
             else if (location.hash === '#profile' && state.displayName) { history.replaceState(null, '', '/'); switchTab('profile'); showToast('Berhasil masuk!'); }
             else if (location.hash === '#langganan' && state.displayName) { history.replaceState(null, '', '/'); switchTab('langganan'); }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.icon-opt-card img').forEach(img => {
+                if (img.complete && img.naturalWidth) cleanIconBackground(img);
+                else img.addEventListener('load', () => cleanIconBackground(img), { once: true });
+            });
+            bootstrapStore();
         });
 
         function applySettings() {
@@ -1790,14 +1851,100 @@
                 switchTab('home');
             }
         });
+        window.openEmailVerify = function() {
+            if (!state.email) { goGoogleLogin(); return; }
+            location.href = '/masuk?mode=verify&email=' + encodeURIComponent(state.email);
+        };
+        window._methodsCache = { list: [], wm: '' };
+        window.syncMethodsHeight = function() {
+            const pg = document.getElementById('page-methods');
+            const sp = document.getElementById('pageSpacer');
+            if (pg && sp && state.activeTab === 'methods') sp.style.height = pg.scrollHeight + 'px';
+        };
+        window.renderMethodsList = function() {
+            const box = document.getElementById('methodsContainer');
+            if (!box) return;
+            const { list } = window._methodsCache;
+            if (!list.length) {
+                box.innerHTML = '<div class="rounded-3xl bg-[#17181B] border border-white/10 p-8 text-center text-xs text-silverMuted">Belum ada Method yang dipublikasikan.</div>';
+            } else {
+                box.innerHTML = list.map((m, idx) => {
+                    const photos = (m.media || []).filter(x => x.media_type === 'image').length;
+                    const videos = (m.media || []).filter(x => x.media_type === 'video').length;
+                    return `<button type="button" onclick="openMethodDetail(${idx})" class="w-full text-left rounded-2xl bg-[#17181B] border border-white/10 hover:border-white/25 transition p-4 flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            <h2 class="text-base font-bold text-white">${escapeHtml(m.title)}</h2>
+                            ${m.description ? `<p class="text-xs text-silverMuted line-clamp-2">${escapeHtml(m.description)}</p>` : ''}
+                            <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-semibold">
+                                ${photos ? `<span class="px-2.5 py-0.5 rounded-full bg-white/5 text-silverLight">${photos} Foto</span>` : ''}
+                                ${videos ? `<span class="px-2.5 py-0.5 rounded-full bg-[#3DBE9A]/15 text-[#3DBE9A]">${videos} Video</span>` : ''}
+                                ${!photos && !videos ? `<span class="text-silverMuted">Materi teks</span>` : ''}
+                            </div>
+                        </div>
+                        <span class="shrink-0 px-3.5 py-1.5 rounded-full bg-white text-[#101113] text-xs font-extrabold">Buka &rsaquo;</span>
+                    </button>`;
+                }).join('');
+            }
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            setTimeout(window.syncMethodsHeight, 50);
+        };
+        window.openMethodDetail = function(idx) {
+            const box = document.getElementById('methodsContainer');
+            const { list, wm } = window._methodsCache;
+            const m = list[idx];
+            if (!box || !m) return;
+            const mediaHtml = (m.media && m.media.length)
+                ? `<div class="space-y-4">${m.media.map(mm => mm.media_type === 'video'
+                    ? `<div class="relative overflow-hidden rounded-2xl border border-white/10 bg-black"><video src="${escapeHtml(mm.url)}" controls controlsList="nodownload" playsinline preload="metadata" onloadedmetadata="syncMethodsHeight()" class="w-full h-auto block bg-black"></video>${wm ? `<span class="pointer-events-none select-none absolute top-2.5 right-3 rounded bg-black/50 px-2 py-0.5 text-[10px] font-mono text-white/60">ID:${wm}</span>` : ''}${mm.caption ? `<p class="px-4 py-2.5 text-xs text-silverLight bg-[#15161A]">${escapeHtml(mm.caption)}</p>` : ''}</div>`
+                    : `<figure class="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0A0B0D]"><img src="${escapeHtml(mm.url)}" alt="${escapeHtml(mm.caption || m.title)}" loading="lazy" onload="syncMethodsHeight()" class="w-full h-auto block" />${wm ? `<span class="pointer-events-none select-none absolute top-2.5 right-3 rounded bg-black/50 px-2 py-0.5 text-[10px] font-mono text-white/60">ID:${wm}</span>` : ''}${mm.caption ? `<figcaption class="px-4 py-2.5 text-xs text-silverLight bg-[#15161A]">${escapeHtml(mm.caption)}</figcaption>` : ''}</figure>`
+                ).join('')}</div>`
+                : '<div class="rounded-2xl bg-[#17181B] border border-white/10 p-6 text-center text-xs text-silverMuted">Belum ada foto atau video pada method ini.</div>';
+            box.innerHTML = `<div class="space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="renderMethodsList()" class="px-3.5 py-1.5 rounded-full bg-[#17181B] border border-white/10 text-xs font-bold text-white">&larr; Daftar Method</button>
+                    ${wm ? `<span class="px-2.5 py-1 rounded-md bg-white/5 text-[10px] font-mono text-white/45">ID ${wm}</span>` : ''}
+                </div>
+                <div class="space-y-2">
+                    <h2 class="text-xl font-extrabold text-white">${escapeHtml(m.title)}</h2>
+                    ${m.description ? `<p class="whitespace-pre-wrap text-sm leading-relaxed text-silverLight">${escapeHtml(m.description)}</p>` : ''}
+                </div>
+                ${mediaHtml}
+            </div>`;
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            setTimeout(window.syncMethodsHeight, 60);
+        };
+        window.openMethods = async function() {
+            switchTab('methods');
+            const box = document.getElementById('methodsContainer');
+            if (!box) return;
+            box.innerHTML = '<div class="text-center py-10 text-xs text-silverMuted">Memuat Method...</div>';
+            const res = await api('methods');
+            if (!res.ok) {
+                box.innerHTML = `<div class="rounded-3xl bg-[#17181B] border border-white/10 p-6 text-center space-y-3"><h3 class="text-base font-bold text-white">Akses Method Terkunci</h3><p class="text-xs text-silverMuted">${escapeHtml(res.message || res.error || 'Fitur Method hanya tersedia untuk langganan 1 Tahun atau Lifetime.')}</p><button type="button" onclick="switchTab('langganan')" class="px-5 py-2.5 rounded-xl bg-white text-black text-xs font-bold">Upgrade ke Paket 1 Tahun</button></div>`;
+                setTimeout(window.syncMethodsHeight, 40);
+                return;
+            }
+            window._methodsCache = { list: res.methods || [], wm: escapeHtml(res.watermark || '') };
+            window.renderMethodsList();
+        };
         window.openAutoCreate = function() { switchTab('auto-create'); };
         window.openAutoTool = function(path, title) {
             if (!state.hasAccessCode) { showResellerWarning(); return; }
+            if (state.reseller && state.reseller.capabilities && !state.reseller.capabilities.auto_create) {
+                showToast('Fitur Auto Create khusus untuk langganan aktif.', true);
+                switchTab('langganan');
+                return;
+            }
             document.getElementById('suntikXenNotice').classList.add('hidden');
             openNfConverter(path, title, 'autoCreateContainer');
         };
         window.openSuntikXen = function() {
             if (!state.hasAccessCode) { showResellerWarning(); return; }
+            if (state.reseller && state.reseller.capabilities && !state.reseller.capabilities.auto_create) {
+                showToast('Fitur Auto Create khusus untuk langganan aktif.', true);
+                switchTab('langganan');
+                return;
+            }
             const container = document.getElementById('autoCreateContainer');
             container.replaceChildren(); container.classList.add('hidden');
             document.getElementById('suntikXenNotice').classList.remove('hidden');
@@ -2378,15 +2525,69 @@
             const list = document.getElementById('subPlanList');
             list.innerHTML = '';
             if (!PLANS.length) list.innerHTML = '<div class="text-center py-4 text-xs text-silverMuted">Paket langganan belum tersedia.</div>';
+            function planBenefitsHtml(p) {
+                const d = p.duration_days;
+                const caps = p.capabilities || {
+                    auto_create: true,
+                    nf_daily_limit: (!d || d >= 365) ? null : (d >= 30 ? 50 : 10),
+                    methods: !d || d >= 365,
+                    gift_passes: (!d || d >= 365) ? 3 : 0,
+                };
+                const nfLabel = caps.nf_daily_limit === null
+                    ? 'Auto Create Netflix Tanpa Batas'
+                    : `Auto Create Netflix ${caps.nf_daily_limit}x / hari`;
+                const giftRow = caps.gift_passes > 0
+                    ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Bonus ${caps.gift_passes} Link Gift 7 Hari</span>`
+                    : '';
+                return `<span class="store-plan-benefits"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Semua aplikasi premium &amp; Tools</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>${nfLabel}</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${caps.methods ? 'm5 12 4 4 10-10' : 'M6 6l12 12M18 6 6 18'}"/></svg>${caps.methods ? 'Include Method (Foto & Video)' : 'Tanpa Method Eksklusif'}</span>${giftRow}</span>`;
+            }
+            const giftBox = document.getElementById('subGiftPassBox');
+            const giftClaimBox = document.getElementById('subGiftClaimBox');
+            const canGift = Boolean(state.reseller && state.reseller.active && state.reseller.capabilities && state.reseller.capabilities.gift_passes > 0);
+            if (giftBox) giftBox.classList.toggle('hidden', !canGift);
+            if (giftClaimBox) giftClaimBox.classList.toggle('hidden', Boolean(state.reseller && state.reseller.active));
+            if (canGift) loadGiftPasses();
             PLANS.forEach(p => {
                 const b = document.createElement('button');
                 b.className = 'store-subscription-plan';
                 const promo = p.final_price < p.price;
-                b.innerHTML = `<span class="store-plan-name">${escapeHtml(p.name)}${promo ? '<small>PROMO</small>' : ''}</span><span class="store-plan-price">${p.native ? escapeHtml(p.price_text) : rupiah(p.final_price)}</span><span class="store-plan-duration">${p.native ? escapeHtml(p.period === 'P1M' ? '1 Bulan · Perpanjang manual' : p.period === 'P3M' ? '3 Bulan · Perpanjang manual' : '1 Tahun · Perpanjang manual') : (p.duration_days ? p.duration_days + ' Hari' : 'Lifetime')}${promo ? ' · <del>' + rupiah(p.price) + '</del>' : ''}</span><span class="store-plan-benefits"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Semua aplikasi premium</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Tools & Panduan</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Developer & API Key</span></span><span class="store-plan-action">Berlangganan</span>`;
+                b.innerHTML = `<span class="store-plan-name">${escapeHtml(p.name)}${promo ? '<small>PROMO</small>' : ''}</span><span class="store-plan-price">${p.native ? escapeHtml(p.price_text) : rupiah(p.final_price)}</span><span class="store-plan-duration">${p.native ? escapeHtml(p.period === 'P1M' ? '1 Bulan · Perpanjang manual' : p.period === 'P3M' ? '3 Bulan · Perpanjang manual' : '1 Tahun · Perpanjang manual') : (p.duration_days ? p.duration_days + ' Hari' : 'Lifetime')}${promo ? ' · <del>' + rupiah(p.price) + '</del>' : ''}</span>${planBenefitsHtml(p)}<span class="store-plan-action">Berlangganan</span>`;
                 b.onclick = () => purchasePlan(p, b);
                 list.appendChild(b);
             });
             setTimeout(() => { const pg = document.getElementById('page-langganan'); if (state.activeTab === 'langganan') document.getElementById('pageSpacer').style.height = pg.scrollHeight + 'px'; }, 50);
+        }
+        async function loadGiftPasses() {
+            const listEl = document.getElementById('subGiftPassList');
+            const pillEl = document.getElementById('subGiftCountPill');
+            if (!listEl) return;
+            listEl.innerHTML = '<div class="text-xs text-silverMuted py-2">Memuat slot link gift...</div>';
+            const res = await api('gift_passes');
+            if (!res.ok) { listEl.innerHTML = ''; return; }
+            const passes = res.passes || [];
+            const avail = passes.filter(x => x.status === 'available').length;
+            if (pillEl) pillEl.innerText = `${avail} / ${passes.length} TERSEDIA`;
+            const origin = location.origin;
+            listEl.innerHTML = passes.map(p => {
+                const link = `${origin}/gift/${p.code}`;
+                if (p.status === 'claimed') {
+                    return `<div class="flex items-center justify-between gap-2 rounded-2xl bg-[#101113] border border-white/10 px-3.5 py-2.5 text-xs"><div class="min-w-0"><p class="font-bold text-silverLight">Slot #${p.slot_index} · Sudah Diklaim</p><p class="text-[11px] text-silverMuted truncate">Oleh ${escapeHtml(p.claimed_by_name || 'Member')}</p></div><span class="px-2.5 py-1 rounded-full bg-white/5 text-[10px] font-bold text-silverMuted">TERPAKAI</span></div>`;
+                }
+                return `<div class="flex items-center justify-between gap-2 rounded-2xl bg-[#101113] border border-[#3DBE9A]/30 px-3.5 py-2.5 text-xs"><div class="min-w-0"><p class="font-bold text-white">Slot #${p.slot_index} · Gift ${p.duration_days} Hari</p><p class="text-[11px] font-mono text-silverMuted truncate">${escapeHtml(p.code)}</p></div><button type="button" onclick="copyToClipboard('${escapeHtml(link)}', 'Link Gift Slot #${p.slot_index} disalin!')" class="shrink-0 px-3 py-1.5 rounded-xl bg-white text-[#101113] text-[11px] font-extrabold">Salin Link</button></div>`;
+            }).join('');
+            setTimeout(() => { const pg = document.getElementById('page-langganan'); if (state.activeTab === 'langganan') document.getElementById('pageSpacer').style.height = pg.scrollHeight + 'px'; }, 50);
+        }
+        async function claimGiftPassFromInput(btn) {
+            const inp = document.getElementById('giftCodeInput');
+            const val = (inp && inp.value || '').trim();
+            if (!val) { showToast('Tempel link atau kode GIFT terlebih dahulu.', true); return; }
+            if (btn) { btn.disabled = true; btn.innerText = '...'; }
+            const res = await api('claim_gift_pass', { code: val });
+            if (btn) { btn.disabled = false; btn.innerText = 'Klaim'; }
+            if (!res.ok) { showToast(res.message || res.error || 'Gagal mengklaim gift.', true); return; }
+            if (inp) inp.value = '';
+            showToast(`Berhasil! Langganan Gift ${res.days || 7} Hari aktif.`);
+            await bootstrapStore();
         }
         function closeAccessModal() { document.getElementById('accessCodeModal').classList.add('hidden'); }
 
@@ -2411,7 +2612,20 @@
                 const b = document.createElement('button');
                 b.className = 'store-subscription-plan btn-scale';
                 const promo = p.final_price < p.price;
-                b.innerHTML = `<span class="store-plan-name">${escapeHtml(p.name)}${promo ? '<small>PROMO</small>' : ''}</span><span class="store-plan-price">${p.native ? escapeHtml(p.price_text) : rupiah(p.final_price)}</span><span class="store-plan-duration">${p.native ? escapeHtml(p.period === 'P1M' ? '1 Bulan · Perpanjang manual' : p.period === 'P3M' ? '3 Bulan · Perpanjang manual' : '1 Tahun · Perpanjang manual') : (p.duration_days ? p.duration_days + ' Hari' : 'Lifetime')}${promo ? ' · <del>' + rupiah(p.price) + '</del>' : ''}</span><span class="store-plan-benefits"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Semua aplikasi premium</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Tools & Panduan</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Developer & API Key</span></span><span class="store-plan-action">Berlangganan</span>`;
+                const d = p.duration_days;
+                const caps = p.capabilities || {
+                    auto_create: true,
+                    nf_daily_limit: (!d || d >= 365) ? null : (d >= 30 ? 50 : 10),
+                    methods: !d || d >= 365,
+                    gift_passes: (!d || d >= 365) ? 3 : 0,
+                };
+                const nfLabel = caps.nf_daily_limit === null
+                    ? 'Auto Create Netflix Tanpa Batas'
+                    : `Auto Create Netflix ${caps.nf_daily_limit}x / hari`;
+                const giftRow = caps.gift_passes > 0
+                    ? `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Bonus ${caps.gift_passes} Link Gift 7 Hari</span>`
+                    : '';
+                b.innerHTML = `<span class="store-plan-name">${escapeHtml(p.name)}${promo ? '<small>PROMO</small>' : ''}</span><span class="store-plan-price">${p.native ? escapeHtml(p.price_text) : rupiah(p.final_price)}</span><span class="store-plan-duration">${p.native ? escapeHtml(p.period === 'P1M' ? '1 Bulan · Perpanjang manual' : p.period === 'P3M' ? '3 Bulan · Perpanjang manual' : '1 Tahun · Perpanjang manual') : (p.duration_days ? p.duration_days + ' Hari' : 'Lifetime')}${promo ? ' · <del>' + rupiah(p.price) + '</del>' : ''}</span><span class="store-plan-benefits"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Semua aplikasi premium &amp; Tools</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>${nfLabel}</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${caps.methods ? 'm5 12 4 4 10-10' : 'M6 6l12 12M18 6 6 18'}"/></svg>${caps.methods ? 'Include Method (Foto & Video)' : 'Tanpa Method Eksklusif'}</span>${giftRow}</span><span class="store-plan-action">Berlangganan</span>`;
                 b.onclick = () => purchasePlan(p, b);
                 list.appendChild(b);
             });
@@ -2688,8 +2902,8 @@
         async function enablePush() { if (await registerPush(true)) showToast('Notifikasi HP aktif!'); }
         setTimeout(() => { if ('Notification' in window && Notification.permission === 'granted') registerPush(false); }, 3000);
 
-        setTimeout(checkRestock, 4000);
-        setInterval(checkRestock, 30000);
+        setTimeout(checkRestock, 8000 + Math.floor(Math.random() * 12000));
+        setInterval(checkRestock, 90000 + Math.floor(Math.random() * 30000));
 
         function showToast(msg, isError) {
             const toast = document.getElementById('toastNotification');

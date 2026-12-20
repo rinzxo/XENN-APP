@@ -1022,6 +1022,7 @@ export type Database = {
           creator_slug: string | null
           display_name: string
           email: string | null
+          email_verified_at: string | null
           icon_url: string
           id: string
           last_seen_at: string
@@ -1037,6 +1038,7 @@ export type Database = {
           creator_slug?: string | null
           display_name?: string
           email?: string | null
+          email_verified_at?: string | null
           icon_url?: string
           id?: string
           last_seen_at?: string
@@ -1051,6 +1053,7 @@ export type Database = {
           creator_slug?: string | null
           display_name?: string
           email?: string | null
+          email_verified_at?: string | null
           icon_url?: string
           id?: string
           last_seen_at?: string
@@ -2360,6 +2363,77 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      method_media: {
+        Row: {
+          caption: string
+          created_at: string
+          display_order: number
+          id: string
+          media_type: string
+          method_id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          storage_provider: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string
+          created_at?: string
+          display_order?: number
+          id?: string
+          media_type: string
+          method_id: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path: string
+          storage_provider?: string
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          display_order?: number
+          id?: string
+          media_type?: string
+          method_id?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          storage_provider?: string
+        }
+        Relationships: []
+      }
+      methods: {
+        Row: {
+          created_at: string
+          description: string
+          display_order: number
+          id: string
+          is_active: boolean
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {

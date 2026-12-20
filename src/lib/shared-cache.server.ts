@@ -32,3 +32,32 @@ export async function cached<T>(key: string, ttlMs: number, load: () => Promise<
 export function clearCached(prefix = "") {
   for (const k of store.keys()) if (k.startsWith(prefix)) store.delete(k);
 }
+
+// shortcut: per-instance memory rate limit, upgrade to Redis/edge KV if scaled across many server instances
+type RateEntry = { resetAt: number; hits: number };
+const rateStore = new Map<string, RateEntry>();
+const MAX_RATE_BUCKETS = 20_000;
+
+export function allowMemoryRateLimit(bucket: string, max: number, windowSec: number): boolean {
+  const now = Date.now();
+  const windowMs = windowSec * 1000;
+  const hit = rateStore.get(bucket);
+  if (!hit || hit.resetAt <= now) {
+    if (rateStore.size >= MAX_RATE_BUCKETS) {
+      for (const [k, v] of rateStore) {
+        if (v.resetAt <= now) rateStore.delete(k);
+        if (rateStore.size < MAX_RATE_BUCKETS * 0.8) break;
+      }
+      if (rateStore.size >= MAX_RATE_BUCKETS) rateStore.clear();
+    }
+    rateStore.set(bucket, { resetAt: now + windowMs, hits: 1 });
+    return true;
+  }
+  if (hit.hits >= max) return false;
+  hit.hits += 1;
+  return true;
+}
+
+export function clearMemoryRateLimits() {
+  rateStore.clear();
+}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptText, randomChars, randomToken, sha256Hex } from "./security.server";
-import { currentPaidMembership, resellerGate } from "./reseller-rules";
+import { currentPaidMembership, membershipCapabilities, planCapabilities, resellerGate, type MembershipCapability } from "./reseller-rules";
 import { assertFeatureOpen } from "./feature-maintenance.server";
 import type { Feature } from "./feature-rules";
 import { handleResellerExtendedApi } from "./reseller-extended.server";
@@ -20,18 +20,88 @@ export function newApiKey() {
   return `XENSY_${randomToken()}`;
 }
 
-export async function membershipState(customerId: string, feature?: Feature) {
+export async function membershipState(customerId: string, feature?: Feature, cap?: MembershipCapability) {
   if (feature) {
     try { await assertFeatureOpen(feature); }
     catch (error) { return { allowed: false as const, code: "FEATURE_MAINTENANCE", message: error instanceof Error ? error.message : "Fitur belum tersedia." }; }
   }
   const { data } = await supabaseAdmin
     .from("reseller_memberships")
-    .select("status, expires_at")
+    .select("status, expires_at, duration_days")
     .eq("customer_id", customerId)
     .neq("source", "trial")
     .order("created_at", { ascending: false });
-  return resellerGate(currentPaidMembership(data ?? [], new Date()), new Date());
+  const now = new Date();
+  return resellerGate(currentPaidMembership(data ?? [], now), now, cap);
+}
+
+export type NfQuotaState = {
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+};
+
+function todayWibDate(): string {
+  const wib = new Date(Date.now() + 7 * 3600_000);
+  return wib.toISOString().slice(0, 10);
+}
+
+export async function getNfQuotaState(customerId: string, durationDays?: number | null): Promise<NfQuotaState> {
+  let limit: number | null;
+  if (durationDays !== undefined) {
+    limit = planCapabilities(durationDays).nf_daily_limit;
+  } else {
+    const { data } = await supabaseAdmin
+      .from("reseller_memberships")
+      .select("status, expires_at, duration_days")
+      .eq("customer_id", customerId)
+      .neq("source", "trial")
+      .order("created_at", { ascending: false });
+    const now = new Date();
+    const caps = membershipCapabilities(currentPaidMembership(data ?? [], now), now);
+    limit = caps.auto_create ? caps.nf_daily_limit : 0;
+  }
+  const { data: row } = await (supabaseAdmin as any)
+    .from("nf_create_daily_usage")
+    .select("used_count")
+    .eq("customer_id", customerId)
+    .eq("usage_date", todayWibDate())
+    .maybeSingle();
+  const used = Number(row?.used_count ?? 0);
+  return {
+    used,
+    limit,
+    remaining: limit === null ? null : Math.max(0, limit - used),
+  };
+}
+
+export async function reserveNfQuota(customerId: string): Promise<{ ok: boolean } & NfQuotaState> {
+  const { data } = await supabaseAdmin
+    .from("reseller_memberships")
+    .select("status, expires_at, duration_days")
+    .eq("customer_id", customerId)
+    .neq("source", "trial")
+    .order("created_at", { ascending: false });
+  const now = new Date();
+  const m = currentPaidMembership(data ?? [], now);
+  const caps = membershipCapabilities(m, now);
+  if (!caps.auto_create) return { ok: false, used: 0, limit: 0, remaining: 0 };
+
+  const { data: rpcRes, error } = await (supabaseAdmin as any).rpc("consume_nf_create_quota", {
+    _customer: customerId,
+    _limit: caps.nf_daily_limit,
+  });
+  if (error || !rpcRes) throw error ?? new Error("QUOTA_CHECK_FAILED");
+  return {
+    ok: Boolean(rpcRes.ok),
+    used: Number(rpcRes.used ?? 0),
+    limit: rpcRes.limit === null || rpcRes.limit === undefined ? null : Number(rpcRes.limit),
+    remaining: rpcRes.remaining === null || rpcRes.remaining === undefined ? null : Number(rpcRes.remaining),
+  };
+}
+
+export async function refundNfQuota(customerId: string): Promise<void> {
+  await (supabaseAdmin as any).rpc("refund_nf_create_quota", { _customer: customerId }).catch(() => {});
 }
 
 async function authenticate(request: Request) {

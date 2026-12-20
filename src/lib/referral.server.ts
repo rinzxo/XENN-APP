@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getCustomer } from "./customer-api.server";
+import { getCustomer, isCustomerEmailVerified } from "./customer-api.server";
 import { creatorApplicationSchema, referralCodeSchema, referralRewardFor, withdrawalSchema } from "./referral-rules";
 import { currentPaidMembership, resellerGate } from "./reseller-rules";
 
@@ -84,6 +84,9 @@ export async function handleReferral(request: Request): Promise<Response> {
       const { error: modeError } = await supabaseAdmin.rpc("referral_set_mode", { _customer: me.id, _mode: "creator" });
       if (modeError && !modeError.message.includes("REFERRAL_MODE_LOCKED")) return fail(rpcError(modeError.message));
     } else if (action === "withdraw") {
+      if (!isCustomerEmailVerified(me)) {
+        return json({ ok: false, error: "EMAIL_NOT_VERIFIED", message: "Verifikasi email terlebih dahulu di menu Profil sebelum menarik komisi." }, 403);
+      }
       const parsed = withdrawalSchema.safeParse(body);
       if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Data penarikan tidak valid.");
       const { error } = await supabaseAdmin.rpc("referral_request_withdrawal", { _customer: me.id, _amount: parsed.data.amount, _method: parsed.data.method, _destination_name: parsed.data.destination_name, _destination_number: parsed.data.destination_number, _bank_name: parsed.data.bank_name });

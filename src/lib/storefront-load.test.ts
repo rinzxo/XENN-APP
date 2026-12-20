@@ -74,4 +74,30 @@ describe('storefront surge load', () => {
     expect(frame.src).toBe('/ppob?category=game&game=mobile-legends');
     expect(switchTab).toHaveBeenCalledWith('ppob');
   });
+  it('does not bounce a logged-in customer back to onboarding on transient bootstrap failure', async () => {
+    const start = html.indexOf('        async function bootstrapStore()');
+    const end = html.indexOf("        document.addEventListener('DOMContentLoaded'");
+    const source = html.slice(start, end);
+    const onboarding = { classList: { add: vi.fn(), remove: vi.fn() } };
+    const main = { classList: { add: vi.fn(), remove: vi.fn() }, style: { opacity: '' } };
+    const grid = { innerHTML: '' };
+    const updateUIState = vi.fn();
+    const showToast = vi.fn();
+    const api = vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'Server sibuk' });
+    const bootstrapStore = runInNewContext(`${source}\nbootstrapStore`, {
+      document: { getElementById: (id: string) => (id === 'productsGrid' ? grid : id === 'onboardingView' ? onboarding : main) },
+      getToken: () => 'valid-session-token-1234567890',
+      api,
+      showToast,
+      updateUIState,
+      setTimeout: (cb: () => void) => cb(),
+      Math,
+      Promise,
+    });
+    await bootstrapStore();
+    expect(api).toHaveBeenCalledTimes(3);
+    expect(updateUIState).not.toHaveBeenCalled();
+    expect(onboarding.classList.add).toHaveBeenCalledWith('hidden');
+    expect(grid.innerHTML).toContain('Coba Muat Ulang');
+  });
 });

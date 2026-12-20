@@ -19,6 +19,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReferralRouteImport } from './routes/referral'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as SyaratReferralRouteImport } from './routes/syarat-referral'
+import { Route as GiftCodeRouteImport } from './routes/gift.$code'
 import { Route as SupportIndexRouteImport } from './routes/support.index'
 import { Route as SupportThreadIdRouteImport } from './routes/support.$threadId'
 import { Route as ToolsAiImageRouteImport } from './routes/tools.ai-image'
@@ -30,6 +31,7 @@ import { Route as ToolsNfConverterRouteImport } from './routes/tools.nf-converte
 import { Route as ToolsNfXenRouteImport } from './routes/tools.nf-xen'
 import { Route as ToolsSuntikXenRouteImport } from './routes/tools.suntik-xen'
 import { Route as ToolsTempMailRouteImport } from './routes/tools.temp-mail'
+import { Route as ApiAdminMethodUploadRouteImport } from './routes/api/admin/method-upload'
 import { Route as ApiPublicAiImageRouteImport } from './routes/api/public/ai-image'
 import { Route as ApiPublicEmailquRouteImport } from './routes/api/public/emailqu'
 import { Route as ApiPublicFreeNokosRouteImport } from './routes/api/public/free-nokos'
@@ -100,6 +102,11 @@ const SyaratReferralRoute = SyaratReferralRouteImport.update({
   path: '/syarat-referral',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GiftCodeRoute = GiftCodeRouteImport.update({
+  id: '/gift/$code',
+  path: '/gift/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportIndexRoute = SupportIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -153,6 +160,11 @@ const ToolsSuntikXenRoute = ToolsSuntikXenRouteImport.update({
 const ToolsTempMailRoute = ToolsTempMailRouteImport.update({
   id: '/tools/temp-mail',
   path: '/tools/temp-mail',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminMethodUploadRoute = ApiAdminMethodUploadRouteImport.update({
+  id: '/api/admin/method-upload',
+  path: '/api/admin/method-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAiImageRoute = ApiPublicAiImageRouteImport.update({
@@ -262,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/referral': typeof ReferralRoute
   '/support': typeof SupportRouteWithChildren
   '/syarat-referral': typeof SyaratReferralRoute
+  '/gift/$code': typeof GiftCodeRoute
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
@@ -273,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/tools/suntik-xen': typeof ToolsSuntikXenRoute
   '/tools/temp-mail': typeof ToolsTempMailRoute
   '/support/': typeof SupportIndexRoute
+  '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
@@ -303,6 +317,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/referral': typeof ReferralRoute
   '/syarat-referral': typeof SyaratReferralRoute
+  '/gift/$code': typeof GiftCodeRoute
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
@@ -314,6 +329,7 @@ export interface FileRoutesByTo {
   '/tools/suntik-xen': typeof ToolsSuntikXenRoute
   '/tools/temp-mail': typeof ToolsTempMailRoute
   '/support': typeof SupportIndexRoute
+  '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
@@ -346,6 +362,7 @@ export interface FileRoutesById {
   '/referral': typeof ReferralRoute
   '/support': typeof SupportRouteWithChildren
   '/syarat-referral': typeof SyaratReferralRoute
+  '/gift/$code': typeof GiftCodeRoute
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
@@ -357,6 +374,7 @@ export interface FileRoutesById {
   '/tools/suntik-xen': typeof ToolsSuntikXenRoute
   '/tools/temp-mail': typeof ToolsTempMailRoute
   '/support/': typeof SupportIndexRoute
+  '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
@@ -390,6 +408,7 @@ export interface FileRouteTypes {
     | '/referral'
     | '/support'
     | '/syarat-referral'
+    | '/gift/$code'
     | '/support/$threadId'
     | '/tools/ai-image'
     | '/tools/cookie-convert-v2'
@@ -401,6 +420,7 @@ export interface FileRouteTypes {
     | '/tools/suntik-xen'
     | '/tools/temp-mail'
     | '/support/'
+    | '/api/admin/method-upload'
     | '/api/public/ai-image'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
@@ -431,6 +451,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/referral'
     | '/syarat-referral'
+    | '/gift/$code'
     | '/support/$threadId'
     | '/tools/ai-image'
     | '/tools/cookie-convert-v2'
@@ -442,6 +463,7 @@ export interface FileRouteTypes {
     | '/tools/suntik-xen'
     | '/tools/temp-mail'
     | '/support'
+    | '/api/admin/method-upload'
     | '/api/public/ai-image'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
@@ -473,6 +495,7 @@ export interface FileRouteTypes {
     | '/referral'
     | '/support'
     | '/syarat-referral'
+    | '/gift/$code'
     | '/support/$threadId'
     | '/tools/ai-image'
     | '/tools/cookie-convert-v2'
@@ -484,6 +507,7 @@ export interface FileRouteTypes {
     | '/tools/suntik-xen'
     | '/tools/temp-mail'
     | '/support/'
+    | '/api/admin/method-upload'
     | '/api/public/ai-image'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
@@ -516,6 +540,7 @@ export interface RootRouteChildren {
   ReferralRoute: typeof ReferralRoute
   SupportRoute: typeof SupportRouteWithChildren
   SyaratReferralRoute: typeof SyaratReferralRoute
+  GiftCodeRoute: typeof GiftCodeRoute
   ToolsAiImageRoute: typeof ToolsAiImageRoute
   ToolsCookieConvertV2Route: typeof ToolsCookieConvertV2Route
   ToolsEmailquRoute: typeof ToolsEmailquRoute
@@ -525,6 +550,7 @@ export interface RootRouteChildren {
   ToolsNfXenRoute: typeof ToolsNfXenRoute
   ToolsSuntikXenRoute: typeof ToolsSuntikXenRoute
   ToolsTempMailRoute: typeof ToolsTempMailRoute
+  ApiAdminMethodUploadRoute: typeof ApiAdminMethodUploadRoute
   ApiPublicAiImageRoute: typeof ApiPublicAiImageRoute
   ApiPublicEmailquRoute: typeof ApiPublicEmailquRoute
   ApiPublicFreeNokosRoute: typeof ApiPublicFreeNokosRoute
@@ -618,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SyaratReferralRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/gift/$code': {
+      id: '/gift/$code'
+      path: '/gift/$code'
+      fullPath: '/gift/$code'
+      preLoaderRoute: typeof GiftCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support/': {
       id: '/support/'
       path: '/'
@@ -693,6 +726,13 @@ declare module '@tanstack/react-router' {
       path: '/tools/temp-mail'
       fullPath: '/tools/temp-mail'
       preLoaderRoute: typeof ToolsTempMailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/method-upload': {
+      id: '/api/admin/method-upload'
+      path: '/api/admin/method-upload'
+      fullPath: '/api/admin/method-upload'
+      preLoaderRoute: typeof ApiAdminMethodUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/ai-image': {
@@ -855,6 +895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReferralRoute: ReferralRoute,
   SupportRoute: SupportRouteWithChildren,
   SyaratReferralRoute: SyaratReferralRoute,
+  GiftCodeRoute: GiftCodeRoute,
   ToolsAiImageRoute: ToolsAiImageRoute,
   ToolsCookieConvertV2Route: ToolsCookieConvertV2Route,
   ToolsEmailquRoute: ToolsEmailquRoute,
@@ -864,6 +905,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsNfXenRoute: ToolsNfXenRoute,
   ToolsSuntikXenRoute: ToolsSuntikXenRoute,
   ToolsTempMailRoute: ToolsTempMailRoute,
+  ApiAdminMethodUploadRoute: ApiAdminMethodUploadRoute,
   ApiPublicAiImageRoute: ApiPublicAiImageRoute,
   ApiPublicEmailquRoute: ApiPublicEmailquRoute,
   ApiPublicFreeNokosRoute: ApiPublicFreeNokosRoute,

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { localCorsPreflight, withLocalCors } from "@/lib/cors.server";
 import { z } from "zod";
 import { buildJaspayAccountOptions, supportsOwnJaspayAccount } from "@/lib/jaspay-account-options";
 
@@ -50,7 +51,8 @@ function resolveUnitCost(
 export const Route = createFileRoute("/api/public/jaspay")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
+      OPTIONS: async ({ request }) => localCorsPreflight(request),
+      GET: async ({ request }) => withLocalCors(request, await (async () => {
         const url = new URL(request.url);
         const orderId = url.searchParams.get("orderId");
         const listOrders = url.searchParams.get("list");
@@ -160,8 +162,8 @@ export const Route = createFileRoute("/api/public/jaspay")({
           const status = msg.includes("Maintance") ? 503 : 400;
           return Response.json({ error: msg }, { status });
         }
-      },
-      POST: async ({ request }) => {
+      })()),
+      POST: async ({ request }) => withLocalCors(request, await (async () => {
         const { getCustomer } = await import("@/lib/customer-api.server");
         const me = await getCustomer(request);
         if (!me) return Response.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
@@ -298,7 +300,7 @@ export const Route = createFileRoute("/api/public/jaspay")({
           const status = msg.includes("Maintance") ? 503 : 400;
           return Response.json({ error: msg }, { status });
         }
-      },
+      })()),
     },
   },
 });

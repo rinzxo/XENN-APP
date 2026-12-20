@@ -165,7 +165,8 @@ export const saveProduct = createServerFn({ method: "POST" }).middleware([requir
     const { id, ...fields } = data;
     if (id) {
       const { data: old } = await a.db.from("products").select("price").eq("id", id).single();
-      await a.db.from("products").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
+      const { error: uErr } = await a.db.from("products").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
+      if (uErr) throw new Error("Gagal memperbarui katalog.");
       if (old && old.price !== fields.price) {
         await a.db.from("price_history").insert({ product_id: id, old_price: old.price, new_price: fields.price, changed_by: a.adminId });
         await audit(a, "update_price", "product", id, { old: old.price, new: fields.price });
@@ -174,7 +175,7 @@ export const saveProduct = createServerFn({ method: "POST" }).middleware([requir
       return { id };
     }
     const { data: row, error } = await a.db.from("products").insert(fields).select("id").single();
-    if (error) throw new Error("Gagal menyimpan katalog.");
+    if (error || !row) throw new Error("Gagal menyimpan katalog.");
     await audit(a, "create_product", "product", row.id, { name: fields.name, price: fields.price });
     return { id: row.id };
   });
@@ -186,13 +187,15 @@ export const deleteProduct = createServerFn({ method: "POST" }).middleware([requ
     const { count } = await a.db.from("orders").select("id", { count: "exact", head: true }).eq("product_id", data.id);
     const { count: stockCount } = await a.db.from("product_stock").select("id", { count: "exact", head: true }).eq("product_id", data.id);
     if ((count ?? 0) > 0 || (stockCount ?? 0) > 0) {
-      await a.db.from("products").update({ archived_at: new Date().toISOString(), is_active: false }).eq("id", data.id);
+      const { error: aErr } = await a.db.from("products").update({ archived_at: new Date().toISOString(), is_active: false }).eq("id", data.id);
+      if (aErr) throw new Error("Gagal mengarsipkan katalog.");
       await a.db.from("product_stock").update({ status: "archived" }).eq("product_id", data.id).eq("status", "available");
       await audit(a, "archive_product", "product", data.id);
       return { archived: true };
     }
     await a.db.from("price_history").delete().eq("product_id", data.id);
-    await a.db.from("products").delete().eq("id", data.id);
+    const { error: dErr } = await a.db.from("products").delete().eq("id", data.id);
+    if (dErr) throw new Error("Gagal menghapus katalog.");
     await audit(a, "delete_product", "product", data.id);
     return { archived: false };
   });
@@ -204,7 +207,8 @@ export const updatePrice = createServerFn({ method: "POST" }).middleware([requir
     const { data: old } = await a.db.from("products").select("price").eq("id", data.id).single();
     if (!old) throw new Error("Katalog tidak ditemukan.");
     if (old.price === data.price) return { ok: true };
-    await a.db.from("products").update({ price: data.price, updated_at: new Date().toISOString() }).eq("id", data.id);
+    const { error: uErr } = await a.db.from("products").update({ price: data.price, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (uErr) throw new Error("Gagal memperbarui harga.");
     await a.db.from("price_history").insert({ product_id: data.id, old_price: old.price, new_price: data.price, changed_by: a.adminId });
     await audit(a, "update_price", "product", data.id, { old: old.price, new: data.price });
     return { ok: true };
@@ -381,13 +385,32 @@ export const savePlan = createServerFn({ method: "POST" }).middleware([requireSu
     const { id, ...f } = data;
     if (f.promo_price != null && f.promo_price >= f.price) throw new Error("Harga promo harus lebih murah dari harga normal.");
     if (id) {
-      await a.db.from("reseller_plans").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      const { error: uErr } = await a.db.from("reseller_plans").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      if (uErr) throw new Error("Gagal memperbarui paket langganan.");
       await audit(a, "update_plan", "reseller_plan", id, f);
       return { id };
     }
-    const { data: row } = await a.db.from("reseller_plans").insert(f).select("id").single();
-    await audit(a, "create_plan", "reseller_plan", row!.id, f);
-    return { id: row!.id };
+    const { data: row, error: iErr } = await a.db.from("reseller_plans").insert(f).select("id").single();
+    if (iErr || !row) throw new Error("Gagal membuat paket langganan.");
+    await audit(a, "create_plan", "reseller_plan", row.id, f);
+    return { id: row.id };
+  });
+
+export const deletePlan = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { count } = await a.db.from("orders").select("id", { count: "exact", head: true }).eq("plan_id", data.id);
+    if ((count ?? 0) > 0) {
+      const { error } = await a.db.from("reseller_plans").update({ is_active: false, updated_at: new Date().toISOString() }).eq("id", data.id);
+      if (error) throw new Error("Gagal menonaktifkan paket.");
+      await audit(a, "deactivate_plan", "reseller_plan", data.id);
+      return { deactivated: true };
+    }
+    const { error } = await a.db.from("reseller_plans").delete().eq("id", data.id);
+    if (error) throw new Error("Gagal menghapus paket langganan.");
+    await audit(a, "delete_plan", "reseller_plan", data.id);
+    return { deactivated: false };
   });
 
 // ---------- resellers ----------
@@ -448,7 +471,8 @@ export const reactivateReseller = createServerFn({ method: "POST" }).middleware(
     const { data: m } = await a.db.from("reseller_memberships").select("*").eq("id", data.id).single();
     if (!m || m.status !== "revoked") throw new Error("Hanya status Dicabut yang bisa diaktifkan kembali.");
     if (m.expires_at && new Date(m.expires_at) < new Date()) throw new Error("Masa aktif sudah habis, tidak bisa diaktifkan kembali.");
-    await a.db.from("reseller_memberships").update({ status: "active", updated_at: new Date().toISOString() }).eq("id", m.id);
+    const { error: rErr } = await a.db.from("reseller_memberships").update({ status: "active", updated_at: new Date().toISOString() }).eq("id", m.id);
+    if (rErr) throw new Error("Gagal mengaktifkan kembali reseller.");
     await a.db.from("reseller_status_history").insert({ membership_id: m.id, action: "reactivated", admin_id: a.adminId });
     await audit(a, "reactivate_reseller", "reseller_membership", m.id, { customer_id: m.customer_id });
     return { ok: true };
@@ -506,9 +530,27 @@ export const toggleTrial = createServerFn({ method: "POST" }).middleware([requir
   .inputValidator((d: unknown) => z.object({ id: uuid, is_active: z.boolean() }).parse(d))
   .handler(async ({ context, data }) => {
     const a = await requireAdmin(context);
-    await a.db.from("trial_campaigns").update({ is_active: data.is_active }).eq("id", data.id);
+    const { error } = await a.db.from("trial_campaigns").update({ is_active: data.is_active }).eq("id", data.id);
+    if (error) throw new Error("Gagal mengubah status trial.");
     await audit(a, data.is_active ? "enable_trial" : "disable_trial", "trial_campaign", data.id);
     return { ok: true };
+  });
+
+export const deleteTrial = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { count } = await a.db.from("trial_claims").select("id", { count: "exact", head: true }).eq("campaign_id", data.id);
+    if ((count ?? 0) > 0) {
+      const { error } = await a.db.from("trial_campaigns").update({ is_active: false }).eq("id", data.id);
+      if (error) throw new Error("Gagal menonaktifkan trial.");
+      await audit(a, "disable_trial", "trial_campaign", data.id, { reason: "has_claims" });
+      return { deactivated: true };
+    }
+    const { error } = await a.db.from("trial_campaigns").delete().eq("id", data.id);
+    if (error) throw new Error("Gagal menghapus trial.");
+    await audit(a, "delete_trial", "trial_campaign", data.id);
+    return { deactivated: false };
   });
 
 // ---------- transactions ----------
@@ -517,7 +559,7 @@ export const listOrders = createServerFn({ method: "POST" }).middleware([require
     z
       .object({
         status: z.enum(["all", "pending", "paid", "expired", "failed"]).default("all"),
-        type: z.enum(["all", "product", "reseller_access"]).default("all"),
+        type: z.enum(["all", "product", "reseller_access", "wallet_topup"]).default("all"),
         from: z.string().optional(),
         to: z.string().optional(),
       })
@@ -588,20 +630,23 @@ export const savePopup = createServerFn({ method: "POST" }).middleware([requireS
     if (!data.image_url && !data.title) throw new Error("Isi gambar atau judul popup.");
     const { id, ...f } = data;
     if (id) {
-      await a.db.from("popups").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      const { error: uErr } = await a.db.from("popups").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      if (uErr) throw new Error("Gagal memperbarui popup.");
       await audit(a, "update_popup", "popup", id, { title: f.title, is_active: f.is_active });
       return { id };
     }
-    const { data: row } = await a.db.from("popups").insert(f).select("id").single();
-    await audit(a, "create_popup", "popup", row!.id, { title: f.title });
-    return { id: row!.id };
+    const { data: row, error: iErr } = await a.db.from("popups").insert(f).select("id").single();
+    if (iErr || !row) throw new Error("Gagal membuat popup.");
+    await audit(a, "create_popup", "popup", row.id, { title: f.title });
+    return { id: row.id };
   });
 
 export const deletePopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ context, data }) => {
     const a = await requireAdmin(context);
-    await a.db.from("popups").delete().eq("id", data.id);
+    const { error } = await a.db.from("popups").delete().eq("id", data.id);
+    if (error) throw new Error("Gagal menghapus popup.");
     await audit(a, "delete_popup", "popup", data.id);
     return { ok: true };
   });
@@ -630,20 +675,23 @@ export const saveChannel = createServerFn({ method: "POST" }).middleware([requir
     if (!isSafeHttpUrl(data.url)) throw new Error("URL saluran harus diawali https://");
     const { id, ...f } = data;
     if (id) {
-      await a.db.from("channel_links").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      const { error: uErr } = await a.db.from("channel_links").update({ ...f, updated_at: new Date().toISOString() }).eq("id", id);
+      if (uErr) throw new Error("Gagal memperbarui link saluran.");
       await audit(a, "update_channel_link", "channel_link", id, f);
       return { id };
     }
-    const { data: row } = await a.db.from("channel_links").insert(f).select("id").single();
-    await audit(a, "create_channel_link", "channel_link", row!.id, f);
-    return { id: row!.id };
+    const { data: row, error: iErr } = await a.db.from("channel_links").insert(f).select("id").single();
+    if (iErr || !row) throw new Error("Gagal menambah link saluran.");
+    await audit(a, "create_channel_link", "channel_link", row.id, f);
+    return { id: row.id };
   });
 
 export const deleteChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
   .handler(async ({ context, data }) => {
     const a = await requireAdmin(context);
-    await a.db.from("channel_links").delete().eq("id", data.id);
+    const { error } = await a.db.from("channel_links").delete().eq("id", data.id);
+    if (error) throw new Error("Gagal menghapus link saluran.");
     await audit(a, "delete_channel_link", "channel_link", data.id);
     return { ok: true };
   });
@@ -678,7 +726,8 @@ export const saveSettings = createServerFn({ method: "POST" }).middleware([requi
     if (data.buy_code_contact_url && !isSafeHttpUrl(data.buy_code_contact_url)) throw new Error("URL kontak tidak valid.");
     const now = new Date().toISOString();
     for (const [k, v] of Object.entries(data)) {
-      await a.db.from("site_settings").upsert({ setting_key: k, setting_value: v as never, updated_at: now, updated_by: a.adminId });
+      const { error } = await a.db.from("site_settings").upsert({ setting_key: k, setting_value: v as never, updated_at: now, updated_by: a.adminId });
+      if (error) throw new Error(`Gagal menyimpan pengaturan (${k}).`);
     }
     await audit(a, "update_settings", "site_settings", null, { keys: Object.keys(data), maintenance: data.maintenance.enabled });
     return { ok: true };
@@ -752,3 +801,139 @@ export const amISuper = createServerFn({ method: "POST" }).middleware([requireSu
   const a = await requireAdmin(context);
   return { isSuper: a.isSuper };
 });
+
+// ---------- methods (1-year / lifetime exclusive) ----------
+export const listMethods = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await requireAdmin(context);
+  const { r2Config, signMethodMediaUrl } = await import("./r2.server");
+  const [{ data: rows, error: mErr }, { data: mediaRows, error: mmErr }] = await Promise.all([
+    db.from("methods").select("*").order("display_order").order("created_at", { ascending: false }),
+    db.from("method_media").select("*").order("display_order").order("created_at"),
+  ]);
+  if (mErr || mmErr) throw new Error("Gagal memuat data Method.");
+  const byMethod = new Map<string, Array<{ id: string; media_type: string; storage_provider: string; storage_path: string; mime_type: string; size_bytes: number; caption: string; display_order: number; url: string | null }>>();
+  for (const m of mediaRows ?? []) {
+    const url = await signMethodMediaUrl(m.storage_provider, m.storage_path, 600);
+    const list = byMethod.get(m.method_id) ?? [];
+    list.push({
+      id: m.id,
+      media_type: m.media_type,
+      storage_provider: m.storage_provider,
+      storage_path: m.storage_path,
+      mime_type: m.mime_type,
+      size_bytes: Number(m.size_bytes ?? 0),
+      caption: m.caption ?? "",
+      display_order: m.display_order ?? 0,
+      url,
+    });
+    byMethod.set(m.method_id, list);
+  }
+  return {
+    r2_configured: r2Config().configured,
+    methods: (rows ?? []).map((r) => ({ ...r, media: byMethod.get(r.id) ?? [] })),
+  };
+});
+
+export const saveMethod = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        title: z.string().trim().min(1, "Judul wajib diisi.").max(120),
+        description: z.string().max(10_000).default(""),
+        is_active: z.boolean().default(true),
+        display_order: z.number().int().min(0).max(9999).default(0),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { id, ...fields } = data;
+    if (id) {
+      const { error } = await a.db.from("methods").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw new Error("Gagal menyimpan perubahan Method.");
+      await audit(a, "update_method", "method", id, { title: fields.title });
+      return { id };
+    }
+    const { data: row, error } = await a.db.from("methods").insert(fields).select("id").single();
+    if (error || !row) throw new Error("Gagal membuat Method baru.");
+    await audit(a, "create_method", "method", row.id, { title: fields.title });
+    return { id: row.id };
+  });
+
+export const createMethodUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ mime_type: z.string().trim().min(3).max(80), size_bytes: z.number().int().positive() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    const { createMethodUploadTarget } = await import("./r2.server");
+    return createMethodUploadTarget(data.mime_type, data.size_bytes);
+  });
+
+export const addMethodMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        method_id: uuid,
+        media_type: z.enum(["image", "video"]),
+        storage_provider: z.enum(["r2", "supabase"]),
+        storage_path: z.string().regex(/^methods\/[A-Za-z0-9._-]+$/),
+        mime_type: z.string().max(80),
+        size_bytes: z.number().int().positive(),
+        caption: z.string().max(300).default(""),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: row, error } = await a.db.from("method_media").insert(data).select("id").single();
+    if (error || !row) throw new Error("Gagal menyimpan media Method.");
+    await audit(a, "add_method_media", "method", data.method_id, { media_type: data.media_type, path: data.storage_path });
+    return { id: row.id };
+  });
+
+export const deleteMethodMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: row } = await a.db.from("method_media").select("id, method_id, storage_provider, storage_path").eq("id", data.id).maybeSingle();
+    if (!row) return { ok: true };
+    const { deleteMethodMediaObject } = await import("./r2.server");
+    await deleteMethodMediaObject(row.storage_provider, row.storage_path);
+    const { error: dErr } = await a.db.from("method_media").delete().eq("id", data.id);
+    if (dErr) throw new Error("Gagal menghapus media Method.");
+    await audit(a, "delete_method_media", "method", row.method_id, { media_id: data.id });
+    return { ok: true };
+  });
+
+export const updateMethodMediaCaption = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid, caption: z.string().max(300) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { error } = await a.db.from("method_media").update({ caption: data.caption.trim() }).eq("id", data.id);
+    if (error) throw new Error("Gagal memperbarui keterangan media.");
+    await audit(a, "update_method_media_caption", "method_media", data.id);
+    return { ok: true };
+  });
+
+export const deleteMethod = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: mediaRows } = await a.db.from("method_media").select("storage_provider, storage_path").eq("method_id", data.id);
+    const { deleteMethodMediaObject } = await import("./r2.server");
+    for (const m of mediaRows ?? []) {
+      await deleteMethodMediaObject(m.storage_provider, m.storage_path);
+    }
+    const { error: dErr } = await a.db.from("methods").delete().eq("id", data.id);
+    if (dErr) throw new Error("Gagal menghapus Method.");
+    await audit(a, "delete_method", "method", data.id);
+    return { ok: true };
+  });

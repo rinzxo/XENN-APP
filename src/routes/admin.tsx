@@ -8,9 +8,9 @@ import { adminStatus, claimFirstAdmin, logAdminLogin } from "@/lib/admin.functio
 import { errMsg } from "@/components/admin/kit";
 import * as S from "@/components/admin/sections";
 import logoAsset from "@/assets/xensyisme-logo.png.asset.json";
-import titleVideoAsset from "@/assets/xensyisme-text-transparent.webm.asset.json";
 import { SupportContacts } from '@/components/admin/support-contacts';
 import { ReferralAdmin } from '@/components/admin/referrals';
+import { MethodsAdmin } from '@/components/admin/methods';
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -31,8 +31,8 @@ export const Route = createFileRoute("/admin")({
 const MENU = [
   ["overview", "Overview"], ["catalog", "Katalog Aplikasi"], ["stock", "Stok Aplikasi"], ["stock-delete", "Hapus Stok"],
   ["prices", "Harga Aplikasi"], ["resellers", "Data Reseller"], ["kick", "Kick / Cabut Reseller"], ["codes", "Trial & Gift Langganan"],
-  ["orders", "Data Transaksi"], ["popups", "Popup / Banner"], ["channels", "Link Saluran WhatsApp"], ["library", "Data Library"],
-    ["settings", "Pengaturan"], ["referrals", "Referral & Kreator"], ["support", "CS Admin / Tambah CS"], ["admins", "Data Admin / Tambah Admin"], ["audit", "Audit Log"],
+  ["orders", "Data Transaksi"], ["methods", "Method (1 Tahun)"], ["popups", "Popup / Banner"], ["channels", "Link Saluran WhatsApp"], ["library", "Data Library"],
+  ["settings", "Pengaturan"], ["referrals", "Referral & Kreator"], ["support", "CS Admin / Tambah CS"], ["admins", "Data Admin / Tambah Admin"], ["audit", "Audit Log"],
 ] as const;
 type Tab = (typeof MENU)[number][0];
 
@@ -73,7 +73,10 @@ function Brand() {
   return (
     <div className="flex items-center gap-3">
       <img src={logoAsset.url} alt="XENSYISME" className="h-9 w-9 rounded-xl border border-border object-cover" />
-      <div><video src={titleVideoAsset.url} aria-label="XENSYISME" autoPlay loop muted playsInline preload="auto" width={112} height={63} className="w-28 aspect-video object-contain" /><div className="text-[10px] text-muted-foreground">Admin Dashboard</div></div>
+      <div>
+        <div className="text-sm font-extrabold tracking-[0.18em] text-foreground">XENSYISME</div>
+        <div className="text-[10px] text-muted-foreground">Admin Dashboard</div>
+      </div>
     </div>
   );
 }
@@ -88,7 +91,7 @@ function Login() {
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
     if (error) toast.error(error.message === "Invalid login credentials" ? "Email atau password salah." : error.message);
-    else logLogin().catch(() => {});
+    else logLogin().catch(() => { });
     setBusy(false);
   };
   return (
@@ -131,7 +134,7 @@ function Dashboard({ email }: { email: string }) {
   const view: Record<Tab, React.ReactNode> = {
     overview: <S.Overview />, catalog: <S.Catalog />, stock: <S.StockAdd />, "stock-delete": <S.StockDelete />,
     prices: <S.Prices />, resellers: <S.Resellers />, kick: <S.Resellers kickMode />, codes: <S.Codes />,
-    orders: <S.Transactions />, popups: <S.Popups />, channels: <S.Channels />, library: <S.LibraryData />,
+    orders: <S.Transactions />, methods: <MethodsAdmin />, popups: <S.Popups />, channels: <S.Channels />, library: <S.LibraryData />,
     settings: <S.Settings />, referrals: <ReferralAdmin />, support: <SupportContacts />, admins: <S.Admins />, audit: <S.Audit />,
   };
   return (

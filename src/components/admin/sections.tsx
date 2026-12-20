@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import * as A from "@/lib/admin.functions";
@@ -7,28 +8,37 @@ import { featureNames, featureSchema, type Feature } from "@/lib/feature-rules";
 import { parseBulkStockLinks, stockLinkSchema } from "@/lib/stock-rules";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { copy, Empty, errMsg, fmt, ImageInput, Loading, Modal, PageHeader, Pill, rupiah, statusPill } from "./kit";
+import { copy, Empty, errMsg, fmt, ImageInput, Loading, Modal, PageHeader, Pill, rupiah, Spin, statusPill } from "./kit";
 
 function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const load = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
       setData(await fn());
     } catch (e) {
       setError(errMsg(e));
+    } finally {
+      setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => {
     load();
   }, [load]);
-  return { data, error, reload: load };
+  return { data, error, loading, reload: load };
 }
 
-function ErrorBox({ msg }: { msg: string }) {
-  return <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{msg}</div>;
+function ErrorBox({ msg, onRetry }: { msg: string; onRetry?: () => void }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+      <span>{msg}</span>
+      {onRetry && <button type="button" onClick={onRetry} className="x-btn-ghost">Coba Lagi</button>}
+    </div>
+  );
 }
 
 async function run<T>(p: Promise<T>, ok?: string) {
@@ -110,8 +120,8 @@ export function Overview() {
           <input type="date" className="x-input" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
         </div>
       )}
-      {error && <ErrorBox msg={error} />}
-      {!data ? <Loading /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data ? null : (
         <div className="space-y-5">
           {!data.qrisConfigured && <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Integrasi QRIS belum dikonfigurasi. Customer belum bisa membayar sampai Kasera tersambung.</div>}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
@@ -180,6 +190,7 @@ export function Catalog() {
   const del = useServerFn(A.deleteProduct);
   const [form, setForm] = useState<(typeof emptyProduct & { id?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
@@ -192,8 +203,8 @@ export function Catalog() {
   return (
     <div>
       <PageHeader title="Katalog Aplikasi" desc="Katalog aktif langsung tampil di halaman customer." action={<button className="x-btn-primary" onClick={() => setForm({ ...emptyProduct })}>+ Tambah Katalog</button>} />
-      {error && <ErrorBox msg={error} />}
-      {!data ? <Loading /> : !data.length ? <Empty text="Katalog belum tersedia. Tekan Tambah Katalog untuk mulai." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data?.length ? (!error && <Empty text="Katalog belum tersedia. Tekan Tambah Katalog untuk mulai." />) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((p) => (
             <div key={p.id} className="x-card space-y-3">
@@ -212,11 +223,13 @@ export function Catalog() {
               <div className="text-[10px] text-muted-foreground">Dibuat {fmt(p.created_at)}</div>
               <div className="flex gap-2">
                 <button className="x-btn-ghost flex-1" onClick={() => setForm({ id: p.id, name: p.name, description: p.description, package_label: p.package_label, duration_label: p.duration_label, logo_url: p.logo_url, accent_color: p.accent_color, price: p.price, is_active: p.is_active, display_order: p.display_order })}>Edit</button>
-                <button className="x-btn-danger" onClick={async () => {
+                <button className="x-btn-danger" disabled={busyId === p.id} onClick={async () => {
                   if (!confirm(`Hapus katalog ${p.name}? Jika sudah pernah dipakai, katalog akan diarsipkan agar riwayat tetap aman.`)) return;
+                  setBusyId(p.id);
                   const r = await run(del({ data: { id: p.id } }));
+                  setBusyId(null);
                   if (r) { toast.success(r.archived ? "Katalog diarsipkan" : "Katalog dihapus"); reload(); }
-                }}>Hapus</button>
+                }}>{busyId === p.id ? <><Spin /> Menghapus...</> : "Hapus"}</button>
               </div>
             </div>
           ))}
@@ -241,7 +254,7 @@ export function Catalog() {
               <div><label className="x-label">Urutan</label><input type="number" className="x-input" value={form.display_order} onChange={(e) => setForm({ ...form, display_order: Number(e.target.value) || 0 })} /></div>
             </div>
             <p className="text-[11px] text-muted-foreground">Stok belum otomatis tersedia — isi stok lewat menu Stok Aplikasi.</p>
-            <button disabled={busy} className="x-btn-primary w-full">{busy ? "Menyimpan..." : "Simpan Katalog"}</button>
+            <button disabled={busy} className="x-btn-primary w-full">{busy ? <><Spin /> Menyimpan...</> : "Simpan Katalog"}</button>
           </form>
         )}
       </Modal>
@@ -251,7 +264,7 @@ export function Catalog() {
 
 // ================= ADD STOCK =================
 export function StockAdd() {
-  const { data: products, reload } = useProducts();
+  const { data: products, error, reload } = useProducts();
   const add = useServerFn(A.addStock);
   const [pid, setPid] = useState("");
   const [type, setType] = useState<"email_password" | "cookies" | "link">("email_password");
@@ -295,7 +308,8 @@ export function StockAdd() {
   return (
     <div>
       <PageHeader title="Stok Aplikasi" desc="Isi stok manual. Data sensitif dienkripsi di server." />
-      {!products ? <Loading /> : !products.length ? <Empty text="Buat katalog aplikasi terlebih dahulu." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!products && !error ? <Loading /> : !products?.length ? (!error && <Empty text="Buat katalog aplikasi terlebih dahulu." />) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <form onSubmit={submit} className="x-card space-y-4">
             <div><label className="x-label">1. Pilih Katalog</label><ProductSelect products={products} value={pid} onChange={setPid} /></div>
@@ -305,7 +319,7 @@ export function StockAdd() {
               <div className="grid grid-cols-3 gap-2">
                 <button type="button" onClick={() => setType("email_password")} className={type === "email_password" ? "x-btn-primary" : "x-btn-ghost"}>A. Email & Password</button>
                 <button type="button" onClick={() => setType("cookies")} className={type === "cookies" ? "x-btn-primary" : "x-btn-ghost"}>B. Cookies</button>
-                <Button type="button" variant={type === "link" ? "default" : "outline"} onClick={() => setType("link")}>C. Link</Button>
+                <button type="button" onClick={() => setType("link")} className={type === "link" ? "x-btn-primary" : "x-btn-ghost"}>C. Link</button>
               </div>
             </div>
             {type !== "cookies" && (
@@ -345,7 +359,7 @@ export function StockAdd() {
                 <div><label className="x-label">Catatan / Panduan (opsional)</label><textarea className="x-input" rows={2} value={one.notes} onChange={(e) => setOne({ ...one, notes: e.target.value })} /></div>
               </div>
             )}
-            <button disabled={busy} className="x-btn-primary w-full">{busy ? "Menyimpan..." : "Simpan Stok"}</button>
+            <button disabled={busy} className="x-btn-primary w-full">{busy ? <><Spin /> Menyimpan Stok...</> : "Simpan Stok"}</button>
           </form>
           <div className="x-card h-fit">
             <h3 className="mb-3 text-sm font-bold">Stok Tersedia per Aplikasi</h3>
@@ -364,7 +378,7 @@ export function StockAdd() {
 
 // ================= DELETE STOCK =================
 export function StockDelete() {
-  const { data: products } = useProducts();
+  const { data: products, error, reload: reloadProducts } = useProducts();
   const list = useServerFn(A.listStock);
   const reveal = useServerFn(A.revealStock);
   const del = useServerFn(A.deleteStock);
@@ -374,6 +388,8 @@ export function StockDelete() {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof A.listStock>> | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState<Record<string, Awaited<ReturnType<typeof A.revealStock>>>>({});
+  const [deleting, setDeleting] = useState(false);
+  const [revealingId, setRevealingId] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!pid) return setRows(null);
     setRows(null);
@@ -388,13 +404,16 @@ export function StockDelete() {
     const avail = chosen.filter((r) => r.status === "available").length;
     const sold = chosen.filter((r) => r.status === "sold").length;
     if (!confirm(`Hapus ${chosen.length} stok?\n• ${avail} stok AVAILABLE akan dihapus permanen.\n• ${sold} stok SOLD akan diarsipkan (Library pembeli tetap aman).\n• Stok RESERVED dilewati.`)) return;
+    setDeleting(true);
     const r = await run(del({ data: { ids: [...sel] } }));
+    setDeleting(false);
     if (r) { toast.success(`${r.deleted} dihapus, ${r.archived} diarsipkan, ${r.skipped} dilewati`); load(); }
   };
   return (
     <div>
       <PageHeader title="Hapus Stok" desc="Pilih aplikasi, lalu centang stok yang ingin dihapus." />
-      {!products ? <Loading /> : (
+      {error && <ErrorBox msg={error} onRetry={reloadProducts} />}
+      {!products && !error ? <Loading /> : !products ? null : (
         <div className="space-y-4">
           <div className="x-card grid gap-3 sm:grid-cols-3">
             <ProductSelect products={products} value={pid} onChange={setPid} />
@@ -405,7 +424,7 @@ export function StockDelete() {
             <div className="x-card overflow-x-auto !p-0">
               <div className="flex items-center justify-between p-3">
                 <span className="text-xs text-muted-foreground">{sel.size} dipilih dari {rows.length}</span>
-                <button className="x-btn-danger" disabled={!sel.size} onClick={doDelete}>Hapus Terpilih</button>
+                <button className="x-btn-danger" disabled={!sel.size || deleting} onClick={doDelete}>{deleting ? <><Spin /> Menghapus...</> : "Hapus Terpilih"}</button>
               </div>
               <table className="x-table">
                 <thead><tr><th><input type="checkbox" checked={sel.size === rows.length} onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} /></th><th>ID</th><th>Tipe</th><th>Data</th><th>Ditambahkan</th><th>Status</th><th></th></tr></thead>
@@ -429,11 +448,13 @@ export function StockDelete() {
                       <td>{fmt(r.created_at)}</td>
                       <td>{statusPill(r.status)}</td>
                       <td>
-                        <button className="text-[11px] font-semibold underline" onClick={async () => {
+                        <button className="inline-flex items-center gap-1 text-[11px] font-semibold underline disabled:opacity-50" disabled={revealingId === r.id} onClick={async () => {
                           if (shown[r.id]) { const n = { ...shown }; delete n[r.id]; return setShown(n); }
+                          setRevealingId(r.id);
                           const d = await run(reveal({ data: { id: r.id } }));
+                          setRevealingId(null);
                           if (d) setShown({ ...shown, [r.id]: d });
-                        }}>{shown[r.id] ? "Sembunyikan" : "Tampilkan"}</button>
+                        }}>{revealingId === r.id ? <><Spin className="size-3" /> Membuka...</> : shown[r.id] ? "Sembunyikan" : "Tampilkan"}</button>
                       </td>
                     </tr>
                   ))}
@@ -448,20 +469,30 @@ export function StockDelete() {
 }
 
 // ================= PRICES & PLANS =================
+function planTierLabel(days: number | null) {
+  if (days === null || days >= 365) return "Semua Fitur + Auto Create Tanpa Batas + Method + 3 Link Gift 7 Hari";
+  if (days >= 30) return "Semua Fitur + Auto Create Netflix 50x/hari (Tanpa Method)";
+  return "Semua Fitur + Auto Create Netflix 10x/hari (Tanpa Method)";
+}
+
 export function Prices() {
-  const { data: products, reload } = useProducts();
+  const { data: products, error: prodErr, reload } = useProducts();
   const upd = useServerFn(A.updatePrice);
   const hist = useServerFn(A.listPriceHistory);
   const plansFn = useServerFn(A.listPlans);
   const savePlan = useServerFn(A.savePlan);
-  const { data: history, reload: reloadHist } = useLoad(() => hist({ data: {} }), []);
-  const { data: plans, reload: reloadPlans } = useLoad(() => plansFn(), []);
+  const delPlan = useServerFn(A.deletePlan);
+  const { data: history, error: histErr, reload: reloadHist } = useLoad(() => hist({ data: {} }), []);
+  const { data: plans, error: planErr, reload: reloadPlans } = useLoad(() => plansFn(), []);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<{ id?: string; name: string; duration_days: number | null; price: number; promo_price: number | null; is_active: boolean } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [savingPlan, setSavingPlan] = useState(false);
   return (
     <div className="space-y-6">
       <PageHeader title="Harga Aplikasi" desc="Perubahan harga hanya berlaku untuk pesanan baru." />
-      {!products ? <Loading /> : !products.length ? <Empty text="Belum ada katalog." /> : (
+      {prodErr && <ErrorBox msg={prodErr} onRetry={reload} />}
+      {!products && !prodErr ? <Loading /> : !products?.length ? (!prodErr && <Empty text="Belum ada katalog." />) : (
         <div className="x-card overflow-x-auto !p-0">
           <table className="x-table">
             <thead><tr><th>Aplikasi</th><th>Harga Saat Ini</th><th>Harga Baru</th><th>Terakhir Diubah</th><th></th></tr></thead>
@@ -472,12 +503,15 @@ export function Prices() {
                   <td>{rupiah(p.price)}</td>
                   <td><input type="number" min={1} className="x-input w-32" value={edit[p.id] ?? ""} placeholder={String(p.price)} onChange={(e) => setEdit({ ...edit, [p.id]: e.target.value })} /></td>
                   <td>{fmt(p.updated_at)}</td>
-                  <td><button className="x-btn-primary" disabled={!edit[p.id]} onClick={async () => {
+                  <td><button className="x-btn-primary" disabled={!edit[p.id] || busyId === `price:${p.id}`} onClick={async () => {
                     const v = Math.round(Number(edit[p.id]));
                     if (!(v > 0)) { toast.error("Harga harus angka positif."); return; }
                     if (!confirm(`Ubah harga ${p.name} dari ${rupiah(p.price)} menjadi ${rupiah(v)}?`)) return;
-                    if (await run(upd({ data: { id: p.id, price: v } }), "Harga diperbarui")) { setEdit({ ...edit, [p.id]: "" }); reload(); reloadHist(); }
-                  }}>Simpan</button></td>
+                    setBusyId(`price:${p.id}`);
+                    const ok = await run(upd({ data: { id: p.id, price: v } }), "Harga diperbarui");
+                    setBusyId(null);
+                    if (ok) { setEdit({ ...edit, [p.id]: "" }); reload(); reloadHist(); }
+                  }}>{busyId === `price:${p.id}` ? <><Spin /> Menyimpan...</> : "Simpan"}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -486,7 +520,8 @@ export function Prices() {
       )}
       <div className="x-card">
         <h3 className="mb-3 text-sm font-bold">Riwayat Perubahan Harga</h3>
-        {!history ? <Loading /> : !history.length ? <Empty text="Belum ada perubahan harga." /> : history.map((h) => (
+        {histErr && <ErrorBox msg={histErr} onRetry={reloadHist} />}
+        {!history && !histErr ? <Loading /> : !history?.length ? (!histErr && <Empty text="Belum ada perubahan harga." />) : history.map((h) => (
           <div key={h.id} className="flex flex-wrap justify-between gap-2 border-b border-border/60 py-2 text-xs last:border-0">
             <span>{(h.products as unknown as { name: string } | null)?.name}: {rupiah(h.old_price)} → <b>{rupiah(h.new_price)}</b></span>
             <span className="text-muted-foreground">{h.admin_email ?? "-"} · {fmt(h.created_at)}</span>
@@ -494,14 +529,25 @@ export function Prices() {
         ))}
       </div>
       <div>
-        <PageHeader title="Paket Langganan" desc="Price list yang muncul saat customer menekan Mulai Berlangganan. Isi harga promo bila ada potongan." action={<button className="x-btn-primary" onClick={() => setPlan({ name: "", duration_days: 1, price: 0, promo_price: null, is_active: true })}>+ Tambah Langganan</button>} />
-        {!plans ? <Loading /> : !plans.length ? <Empty text="Belum ada paket langganan." /> : (
+        <PageHeader title="Paket Langganan" desc="Price list yang muncul saat customer menekan Mulai Berlangganan. Isi harga promo bila ada potongan." action={<button className="x-btn-primary" onClick={() => setPlan({ name: "", duration_days: 10, price: 30000, promo_price: null, is_active: true })}>+ Tambah Langganan</button>} />
+        {planErr && <ErrorBox msg={planErr} onRetry={reloadPlans} />}
+        {!plans && !planErr ? <Loading /> : !plans?.length ? (!planErr && <Empty text="Belum ada paket langganan." />) : (
           <div className="grid gap-3 sm:grid-cols-3">
             {plans.map((p) => (
               <div key={p.id} className="x-card space-y-2">
                 <div className="flex justify-between"><b>Langganan {p.name}</b>{p.is_active ? <Pill t="green">AKTIF</Pill> : <Pill t="gray">NONAKTIF</Pill>}</div>
                 <div className="text-xs text-muted-foreground">{p.duration_days ? `${p.duration_days} Hari` : "Lifetime"} · {p.promo_price && p.promo_price < p.price ? <><s>{rupiah(p.price)}</s> <b className="text-foreground">{rupiah(p.promo_price)}</b> (promo)</> : rupiah(p.price)}</div>
-                <button className="x-btn-ghost w-full" onClick={() => setPlan({ id: p.id, name: p.name, duration_days: p.duration_days, price: p.price, promo_price: p.promo_price, is_active: p.is_active })}>Edit</button>
+                <div className="text-[11px] text-muted-foreground">{planTierLabel(p.duration_days)}</div>
+                <div className="flex gap-2 pt-1">
+                  <button className="x-btn-ghost flex-1" onClick={() => setPlan({ id: p.id, name: p.name, duration_days: p.duration_days, price: p.price, promo_price: p.promo_price, is_active: p.is_active })}>Edit</button>
+                  <button className="x-btn-danger" disabled={busyId === `plan:${p.id}`} onClick={async () => {
+                    if (!confirm(`Hapus paket ${p.name}? Jika sudah pernah dipakai transaksi, paket akan dinonaktifkan.`)) return;
+                    setBusyId(`plan:${p.id}`);
+                    const r = await run(delPlan({ data: { id: p.id } }));
+                    setBusyId(null);
+                    if (r) { toast.success(r.deactivated ? "Paket dinonaktifkan (sudah pernah dipakai)" : "Paket dihapus"); reloadPlans(); }
+                  }}>{busyId === `plan:${p.id}` ? <><Spin /> Menghapus...</> : "Hapus"}</button>
+                </div>
               </div>
             ))}
           </div>
@@ -509,16 +555,19 @@ export function Prices() {
       </div>
       <Modal open={!!plan} onClose={() => setPlan(null)} title={plan?.id ? "Edit Paket" : "Tambah Paket"}>
         {plan && (
-          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await run(savePlan({ data: plan }), "Paket disimpan")) { setPlan(null); reloadPlans(); } }}>
-            <div><label className="x-label">Nama Paket</label><input required className="x-input" value={plan.name} onChange={(e) => setPlan({ ...plan, name: e.target.value })} placeholder="1 Hari" /></div>
+          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setSavingPlan(true); const ok = await run(savePlan({ data: plan }), "Paket disimpan"); setSavingPlan(false); if (ok) { setPlan(null); reloadPlans(); } }}>
+            <div><label className="x-label">Nama Paket</label><input required className="x-input" value={plan.name} onChange={(e) => setPlan({ ...plan, name: e.target.value })} placeholder="10 Hari / 1 Bulan / 1 Tahun" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="x-label">Durasi (hari)</label><input type="number" min={1} disabled={plan.duration_days === null} className="x-input" value={plan.duration_days ?? ""} onChange={(e) => setPlan({ ...plan, duration_days: Number(e.target.value) || 1 })} />
                 <label className="mt-1 flex items-center gap-1 text-[11px]"><input type="checkbox" checked={plan.duration_days === null} onChange={(e) => setPlan({ ...plan, duration_days: e.target.checked ? null : 30 })} /> Lifetime</label></div>
-              <div><label className="x-label">Harga Normal (Rp)</label><input required type="number" min={1} className="x-input" value={plan.price || ""} onChange={(e) => setPlan({ ...plan, price: Math.round(Number(e.target.value)) })} /></div>
+              <div><label className="x-label">Harga Normal (Rp)</label><input required type="number" min={1000} className="x-input" value={plan.price || ""} onChange={(e) => setPlan({ ...plan, price: Math.round(Number(e.target.value)) })} /></div>
+            </div>
+            <div className="rounded-xl border border-border bg-background p-2.5 text-[11px] text-muted-foreground">
+              Akses tier otomatis: <b className="text-foreground">{planTierLabel(plan.duration_days)}</b>
             </div>
             <div><label className="x-label">Harga Promo (Rp, opsional)</label><input type="number" min={1} className="x-input" value={plan.promo_price ?? ""} placeholder="Kosongkan bila tidak promo" onChange={(e) => setPlan({ ...plan, promo_price: e.target.value ? Math.round(Number(e.target.value)) : null })} /></div>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={plan.is_active} onChange={(e) => setPlan({ ...plan, is_active: e.target.checked })} /> Aktif (bisa dibeli)</label>
-            <button className="x-btn-primary w-full">Simpan Paket</button>
+            <button disabled={savingPlan} className="x-btn-primary w-full">{savingPlan ? <><Spin /> Menyimpan Paket...</> : "Simpan Paket"}</button>
           </form>
         )}
       </Modal>
@@ -537,6 +586,8 @@ export function Resellers({ kickMode }: { kickMode?: boolean }) {
   const { data, error, reload } = useLoad(() => f({ data: { q, status } }), [q, status]);
   const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
   const [reason, setReason] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState(false);
   const durations = [...new Set((data ?? []).map((r) => r.plan_name_snapshot))];
   const rows = (data ?? []).filter((r) => dur === "all" || r.plan_name_snapshot === dur);
   const left = (e: string | null) => (e ? Math.max(0, Math.ceil((new Date(e).getTime() - Date.now()) / 86400000)) + " hari" : "Lifetime");
@@ -548,8 +599,8 @@ export function Resellers({ kickMode }: { kickMode?: boolean }) {
         <select className="x-input" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="expired">Kedaluwarsa</option><option value="revoked">Dicabut</option></select>
         <select className="x-input" value={dur} onChange={(e) => setDur(e.target.value)}><option value="all">Semua durasi</option>{durations.map((d) => <option key={d}>{d}</option>)}</select>
       </div>
-      {error && <ErrorBox msg={error} />}
-      {!data ? <Loading /> : !rows.length ? <Empty text="Belum ada reseller." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !rows.length ? (!error && <Empty text="Belum ada reseller." />) : (
         <div className="x-card overflow-x-auto !p-0">
           <table className="x-table">
             <thead><tr><th>Customer</th><th>Status</th><th>Paket</th><th>Mulai</th><th>Berakhir</th><th>Sisa</th><th>Transaksi</th><th>Riwayat</th><th></th></tr></thead>
@@ -566,7 +617,7 @@ export function Resellers({ kickMode }: { kickMode?: boolean }) {
                   <td className="text-[10px] text-muted-foreground">{(r.reseller_status_history as { action: string; created_at: string }[]).map((h, i) => <div key={i}>{h.action} · {fmt(h.created_at)}</div>)}</td>
                   <td>
                     {r.status === "active" && <button className="x-btn-danger" onClick={() => { setTarget({ id: r.id, name: r.customer_name }); setReason(""); }}>Cabut / Kick</button>}
-                    {r.status === "revoked" && <button className="x-btn-ghost" onClick={async () => { if (confirm(`Aktifkan kembali reseller ${r.customer_name}?`) && (await run(react({ data: { id: r.id } }), "Reseller diaktifkan kembali"))) reload(); }}>Aktifkan Kembali</button>}
+                    {r.status === "revoked" && <button className="x-btn-ghost" disabled={busyId === r.id} onClick={async () => { if (!confirm(`Aktifkan kembali reseller ${r.customer_name}?`)) return; setBusyId(r.id); const ok = await run(react({ data: { id: r.id } }), "Reseller diaktifkan kembali"); setBusyId(null); if (ok) reload(); }}>{busyId === r.id ? <><Spin /> Mengaktifkan...</> : "Aktifkan Kembali"}</button>}
                   </td>
                 </tr>
               ))}
@@ -575,10 +626,10 @@ export function Resellers({ kickMode }: { kickMode?: boolean }) {
         </div>
       )}
       <Modal open={!!target} onClose={() => setTarget(null)} title={`Cabut Reseller: ${target?.name}`}>
-        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (!target) return; if (await run(revoke({ data: { id: target.id, reason } }), "Status reseller berhasil dicabut")) { setTarget(null); reload(); } }}>
+        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (!target) return; setRevoking(true); const ok = await run(revoke({ data: { id: target.id, reason } }), "Status reseller berhasil dicabut"); setRevoking(false); if (ok) { setTarget(null); reload(); } }}>
           <div><label className="x-label">Alasan Pencabutan</label><textarea required minLength={3} className="x-input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
           <p className="text-[11px] text-muted-foreground">Customer tidak bisa membeli aplikasi lagi. Library & riwayat transaksi tetap tersimpan.</p>
-          <button className="x-btn-danger w-full">Konfirmasi Cabut</button>
+          <button disabled={revoking} className="x-btn-danger w-full">{revoking ? <><Spin /> Mencabut...</> : "Konfirmasi Cabut"}</button>
         </form>
       </Modal>
     </div>
@@ -602,7 +653,7 @@ function GiftSubscription() {
       <div><label className="x-label">Email / ID User</label><input required className="x-input" placeholder="nama@gmail.com" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
       <div><label className="x-label">Berapa Hari</label><input required type="number" min={0} max={3650} className="x-input" value={form.days} onChange={(e) => setForm({ ...form, days: Math.max(0, Math.round(Number(e.target.value)) || 0) })} /></div>
       <div><label className="x-label">Catatan (opsional)</label><input className="x-input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-      <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? "Memberi..." : "Gift Langganan"}</button>
+      <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Memberi Langganan...</> : "Gift Langganan"}</button>
     </form>
   );
 }
@@ -611,9 +662,11 @@ export function Codes() {
   const create = useServerFn(A.createTrial);
   const listFn = useServerFn(A.listTrials);
   const toggle = useServerFn(A.toggleTrial);
-  const { data: trials, reload } = useLoad(() => listFn(), []);
+  const delTrial = useServerFn(A.deleteTrial);
+  const { data: trials, error, reload } = useLoad(() => listFn(), []);
   const [form, setForm] = useState({ duration_days: 3, max_claims: 10, note: "" });
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div className="space-y-6">
       <PageHeader title="Create Trial Akses" desc="User trial hanya bisa membeli maksimal 10 akun Alight Motion per hari (reset jam 00.00 WIB) dan tidak bisa membuka fitur langganan. Satu akun dan satu jaringan hanya bisa klaim sekali." />
@@ -628,9 +681,10 @@ export function Codes() {
         <div><label className="x-label">Durasi Trial (hari)</label><input required type="number" min={1} max={365} className="x-input" value={form.duration_days} onChange={(e) => setForm({ ...form, duration_days: Math.round(Number(e.target.value)) || 1 })} /></div>
         <div><label className="x-label">Untuk Berapa Orang</label><input required type="number" min={1} className="x-input" value={form.max_claims} onChange={(e) => setForm({ ...form, max_claims: Math.round(Number(e.target.value)) || 1 })} /></div>
         <div><label className="x-label">Catatan (opsional)</label><input className="x-input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-        <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? "Membuat..." : "Create Trial"}</button>
+        <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Membuat Trial...</> : "Create Trial"}</button>
       </form>
-      {!trials ? <Loading /> : !trials.length ? <Empty text="Belum ada trial." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!trials && !error ? <Loading /> : !trials?.length ? (!error && <Empty text="Belum ada trial." />) : (
         <div className="x-card overflow-x-auto !p-0">
           <table className="x-table">
             <thead><tr><th>Durasi</th><th>Kuota</th><th>Status</th><th>Dibuat</th><th>Catatan</th><th></th></tr></thead>
@@ -642,7 +696,18 @@ export function Codes() {
                   <td>{!t.is_active ? <Pill t="gray">NONAKTIF</Pill> : t.claimed_count >= t.max_claims ? <Pill t="gray">PENUH</Pill> : <Pill t="green">AKTIF</Pill>}</td>
                   <td>{fmt(t.created_at)}</td>
                   <td>{t.note || "-"}</td>
-                  <td><button className={t.is_active ? "x-btn-danger" : "x-btn-ghost"} onClick={async () => { if (await run(toggle({ data: { id: t.id, is_active: !t.is_active } }), "Status trial diperbarui")) reload(); }}>{t.is_active ? "Nonaktifkan" : "Aktifkan"}</button></td>
+                  <td>
+                    <div className="flex gap-2">
+                      <button className={t.is_active ? "x-btn-ghost" : "x-btn-primary"} disabled={busyId === `tog:${t.id}`} onClick={async () => { setBusyId(`tog:${t.id}`); const ok = await run(toggle({ data: { id: t.id, is_active: !t.is_active } }), "Status trial diperbarui"); setBusyId(null); if (ok) reload(); }}>{busyId === `tog:${t.id}` ? <Spin /> : t.is_active ? "Nonaktifkan" : "Aktifkan"}</button>
+                      <button className="x-btn-danger" disabled={busyId === `del:${t.id}`} onClick={async () => {
+                        if (!confirm("Hapus campaign trial ini? Jika sudah ada klaim, trial akan dinonaktifkan.")) return;
+                        setBusyId(`del:${t.id}`);
+                        const r = await run(delTrial({ data: { id: t.id } }));
+                        setBusyId(null);
+                        if (r) { toast.success(r.deactivated ? "Trial dinonaktifkan" : "Trial dihapus"); reload(); }
+                      }}>{busyId === `del:${t.id}` ? <><Spin /> Menghapus...</> : "Hapus"}</button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -658,19 +723,22 @@ export function Transactions() {
   const f = useServerFn(A.listOrders);
   const detail = useServerFn(A.orderDetail);
   const recheck = useServerFn(A.recheckOrder);
-  const [flt, setFlt] = useState({ status: "all" as "all" | "pending" | "paid" | "expired" | "failed", type: "all" as "all" | "product" | "reseller_access", from: "", to: "" });
-  const { data, reload } = useLoad(() => f({ data: { status: flt.status, type: flt.type, from: flt.from ? new Date(flt.from).toISOString() : undefined, to: flt.to ? new Date(flt.to + "T23:59:59").toISOString() : undefined } }), [flt]);
+  const [flt, setFlt] = useState({ status: "all" as "all" | "pending" | "paid" | "expired" | "failed", type: "all" as "all" | "product" | "reseller_access" | "wallet_topup", from: "", to: "" });
+  const { data, error, loading, reload } = useLoad(() => f({ data: { status: flt.status, type: flt.type, from: flt.from ? new Date(flt.from).toISOString() : undefined, to: flt.to ? new Date(flt.to + "T23:59:59").toISOString() : undefined } }), [flt]);
   const [open, setOpen] = useState<Awaited<ReturnType<typeof A.orderDetail>> | null>(null);
+  const [detailBusyId, setDetailBusyId] = useState<string | null>(null);
+  const [rechecking, setRechecking] = useState(false);
   return (
     <div>
-      <PageHeader title="Data Transaksi" desc="Status Paid hanya ditetapkan setelah verifikasi penyedia pembayaran." />
+      <PageHeader title="Data Transaksi" desc="Status Paid hanya ditetapkan setelah verifikasi penyedia pembayaran." action={<button className="x-btn-ghost" disabled={loading} onClick={reload}><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {loading ? "Memuat..." : "Muat Ulang"}</button>} />
       <div className="x-card mb-4 grid gap-3 sm:grid-cols-4">
         <select className="x-input" value={flt.status} onChange={(e) => setFlt({ ...flt, status: e.target.value as typeof flt.status })}><option value="all">Semua status</option><option value="pending">Pending</option><option value="paid">Paid / Berhasil</option><option value="expired">Expired</option><option value="failed">Failed</option></select>
-        <select className="x-input" value={flt.type} onChange={(e) => setFlt({ ...flt, type: e.target.value as typeof flt.type })}><option value="all">Semua jenis</option><option value="product">Produk aplikasi</option><option value="reseller_access">Langganan</option></select>
+        <select className="x-input" value={flt.type} onChange={(e) => setFlt({ ...flt, type: e.target.value as typeof flt.type })}><option value="all">Semua jenis</option><option value="product">Produk aplikasi</option><option value="reseller_access">Langganan</option><option value="wallet_topup">Top Up Saldo</option></select>
         <input type="date" className="x-input" value={flt.from} onChange={(e) => setFlt({ ...flt, from: e.target.value })} />
         <input type="date" className="x-input" value={flt.to} onChange={(e) => setFlt({ ...flt, to: e.target.value })} />
       </div>
-      {!data ? <Loading /> : !data.length ? <Empty text="Belum ada transaksi." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data?.length ? (!error && <Empty text="Belum ada transaksi." />) : (
         <div className="x-card overflow-x-auto !p-0">
           <table className="x-table">
             <thead><tr><th>ID</th><th>Customer</th><th>Produk</th><th>Durasi</th><th>Harga</th><th>Nominal QRIS</th><th>Bayar</th><th>Kirim</th><th>Dibuat</th><th>Dibayar</th><th></th></tr></thead>
@@ -687,7 +755,7 @@ export function Transactions() {
                   <td>{statusPill(o.fulfillment_status)}</td>
                   <td>{fmt(o.created_at)}</td>
                   <td>{fmt(o.paid_at)}</td>
-                  <td><button className="x-btn-ghost" onClick={async () => { const d = await run(detail({ data: { id: o.id } })); if (d) setOpen(d); }}>Detail</button></td>
+                  <td><button className="x-btn-ghost" disabled={detailBusyId === o.id} onClick={async () => { setDetailBusyId(o.id); const d = await run(detail({ data: { id: o.id } })); setDetailBusyId(null); if (d) setOpen(d); }}>{detailBusyId === o.id ? <Spin /> : "Detail"}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -708,11 +776,13 @@ export function Transactions() {
               </div>
             )) : <p className="text-muted-foreground">Belum ada event pembayaran.</p>}
             {open.order.payment_status === "pending" && (
-              <button className="x-btn-ghost w-full" onClick={async () => {
+              <button className="x-btn-ghost w-full" disabled={rechecking} onClick={async () => {
                 if (!open.order) return;
+                setRechecking(true);
                 const r = await run(recheck({ data: { id: open.order.id } }));
+                setRechecking(false);
                 if (r) { toast.success("Status: " + r.status); setOpen(null); reload(); }
-              }}>Cek Ulang Status Pembayaran</button>
+              }}>{rechecking ? <><Spin /> Mengecek ke Kasera...</> : "Cek Ulang Status Pembayaran"}</button>
             )}
           </div>
         )}
@@ -726,13 +796,16 @@ export function Popups() {
   const f = useServerFn(A.listPopups);
   const save = useServerFn(A.savePopup);
   const del = useServerFn(A.deletePopup);
-  const { data, reload } = useLoad(() => f(), []);
+  const { data, error, reload } = useLoad(() => f(), []);
   type F = { id?: string; title: string; image_url: string; target_url: string; is_active: boolean; display_order: number; frequency: "session" | "daily" };
   const [form, setForm] = useState<F | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div>
       <PageHeader title="Popup / Banner" desc="Popup tampil di halaman customer sesuai frekuensi." action={<button className="x-btn-primary" onClick={() => setForm({ title: "PROMO MURAH MERIAH", image_url: "", target_url: "", is_active: true, display_order: 0, frequency: "session" })}>+ Tambah Popup</button>} />
-      {!data ? <Loading /> : !data.length ? <Empty text="Belum ada popup." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data?.length ? (!error && <Empty text="Belum ada popup." />) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((p) => (
             <div key={p.id} className="x-card space-y-2">
@@ -741,7 +814,7 @@ export function Popups() {
               <div className="truncate text-[11px] text-muted-foreground">{p.target_url || "Tanpa link"} · {p.frequency === "daily" ? "1x/hari" : "1x/sesi"} · urutan {p.display_order}</div>
               <div className="flex gap-2">
                 <button className="x-btn-ghost flex-1" onClick={() => setForm({ id: p.id, title: p.title, image_url: p.image_url, target_url: p.target_url, is_active: p.is_active, display_order: p.display_order, frequency: p.frequency === "daily" ? "daily" : "session" })}>Edit</button>
-                <button className="x-btn-danger" onClick={async () => { if (confirm("Hapus popup ini?") && (await run(del({ data: { id: p.id } }), "Popup dihapus"))) reload(); }}>Hapus</button>
+                <button className="x-btn-danger" disabled={busyId === p.id} onClick={async () => { if (!confirm("Hapus popup ini?")) return; setBusyId(p.id); const ok = await run(del({ data: { id: p.id } }), "Popup dihapus"); setBusyId(null); if (ok) reload(); }}>{busyId === p.id ? <><Spin /> Menghapus...</> : "Hapus"}</button>
               </div>
             </div>
           ))}
@@ -749,7 +822,7 @@ export function Popups() {
       )}
       <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? "Edit Popup" : "Tambah Popup"}>
         {form && (
-          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await run(save({ data: form }), "Popup berhasil diperbarui")) { setForm(null); reload(); } }}>
+          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setSaving(true); const ok = await run(save({ data: form }), "Popup berhasil diperbarui"); setSaving(false); if (ok) { setForm(null); reload(); } }}>
             <div><label className="x-label">Gambar</label><ImageInput folder="popups" value={form.image_url} onChange={(v) => setForm({ ...form, image_url: v })} /></div>
             <div><label className="x-label">Teks / Judul</label><input className="x-input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
             <div><label className="x-label">Link Tujuan</label><input className="x-input" placeholder="https://..." value={form.target_url} onChange={(e) => setForm({ ...form, target_url: e.target.value })} /></div>
@@ -758,7 +831,7 @@ export function Popups() {
               <div><label className="x-label">Frekuensi</label><select className="x-input" value={form.frequency} onChange={(e) => setForm({ ...form, frequency: e.target.value as F["frequency"] })}><option value="session">1x per sesi</option><option value="daily">1x per hari</option></select></div>
               <div><label className="x-label">Urutan</label><input type="number" className="x-input" value={form.display_order} onChange={(e) => setForm({ ...form, display_order: Number(e.target.value) || 0 })} /></div>
             </div>
-            <button className="x-btn-primary w-full">Simpan Popup</button>
+            <button disabled={saving} className="x-btn-primary w-full">{saving ? <><Spin /> Menyimpan Popup...</> : "Simpan Popup"}</button>
           </form>
         )}
       </Modal>
@@ -771,20 +844,23 @@ export function Channels() {
   const f = useServerFn(A.listChannels);
   const save = useServerFn(A.saveChannel);
   const del = useServerFn(A.deleteChannel);
-  const { data, reload } = useLoad(() => f(), []);
+  const { data, error, reload } = useLoad(() => f(), []);
   type F = { id?: string; title: string; url: string; is_active: boolean; display_order: number };
   const [form, setForm] = useState<F | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div>
       <PageHeader title="Link Saluran WhatsApp" desc="Link aktif tampil di menu Panduan customer." action={<button className="x-btn-primary" onClick={() => setForm({ title: "Saluran Resmi XENSYISME", url: "https://whatsapp.com/channel/", is_active: true, display_order: 0 })}>+ Tambah Link</button>} />
-      {!data ? <Loading /> : !data.length ? <Empty text="Link saluran belum ditambahkan." /> : (
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data?.length ? (!error && <Empty text="Link saluran belum ditambahkan." />) : (
         <div className="space-y-2">
           {data.map((c) => (
             <div key={c.id} className="x-card flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0"><div className="font-bold">{c.title}</div><div className="truncate text-[11px] text-muted-foreground">{c.url} · urutan {c.display_order}</div></div>
               <div className="flex items-center gap-2">{c.is_active ? <Pill t="green">AKTIF</Pill> : <Pill t="gray">NONAKTIF</Pill>}
                 <button className="x-btn-ghost" onClick={() => setForm({ id: c.id, title: c.title, url: c.url, is_active: c.is_active, display_order: c.display_order })}>Edit</button>
-                <button className="x-btn-danger" onClick={async () => { if (confirm("Hapus link ini?") && (await run(del({ data: { id: c.id } }), "Link dihapus"))) reload(); }}>Hapus</button>
+                <button className="x-btn-danger" disabled={busyId === c.id} onClick={async () => { if (!confirm("Hapus link ini?")) return; setBusyId(c.id); const ok = await run(del({ data: { id: c.id } }), "Link dihapus"); setBusyId(null); if (ok) reload(); }}>{busyId === c.id ? <><Spin /> Menghapus...</> : "Hapus"}</button>
               </div>
             </div>
           ))}
@@ -792,14 +868,14 @@ export function Channels() {
       )}
       <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? "Edit Link" : "Tambah Link"}>
         {form && (
-          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await run(save({ data: form }), "Link saluran berhasil diperbarui")) { setForm(null); reload(); } }}>
+          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setSaving(true); const ok = await run(save({ data: form }), "Link saluran berhasil diperbarui"); setSaving(false); if (ok) { setForm(null); reload(); } }}>
             <div><label className="x-label">Nama Saluran</label><input required className="x-input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
             <div><label className="x-label">URL</label><input required className="x-input" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="x-label">Status</label><select className="x-input" value={form.is_active ? "1" : "0"} onChange={(e) => setForm({ ...form, is_active: e.target.value === "1" })}><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
               <div><label className="x-label">Urutan</label><input type="number" className="x-input" value={form.display_order} onChange={(e) => setForm({ ...form, display_order: Number(e.target.value) || 0 })} /></div>
             </div>
-            <button className="x-btn-primary w-full">Simpan Link</button>
+            <button disabled={saving} className="x-btn-primary w-full">{saving ? <><Spin /> Menyimpan Link...</> : "Simpan Link"}</button>
           </form>
         )}
       </Modal>
@@ -810,11 +886,12 @@ export function Channels() {
 // ================= LIBRARY =================
 export function LibraryData() {
   const f = useServerFn(A.listLibrary);
-  const { data } = useLoad(() => f(), []);
+  const { data, error, loading, reload } = useLoad(() => f(), []);
   return (
     <div>
-      <PageHeader title="Data Library" desc="Semua item yang sudah dikirim ke Library customer." />
-      {!data ? <Loading /> : !data.length ? <Empty text="Belum ada item Library." /> : (
+      <PageHeader title="Data Library" desc="Semua item yang sudah dikirim ke Library customer." action={<button className="x-btn-ghost" disabled={loading} onClick={reload}><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {loading ? "Memuat..." : "Muat Ulang"}</button>} />
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data?.length ? (!error && <Empty text="Belum ada item Library." />) : (
         <div className="x-card overflow-x-auto !p-0">
           <table className="x-table">
             <thead><tr><th>Customer</th><th>Item</th><th>Jenis</th><th>Durasi</th><th>Order</th><th>Dikirim</th></tr></thead>
@@ -839,7 +916,8 @@ export function LibraryData() {
 export function Settings() {
   const f = useServerFn(A.getSettings);
   const save = useServerFn(A.saveSettings);
-  const { data, reload } = useLoad(() => f(), []);
+  const { data, error, reload } = useLoad(() => f(), []);
+  const [saving, setSaving] = useState(false);
   const [s, setS] = useState<{ site_name: string; welcome_text: string; maintenance: { enabled: boolean; message: string }; feature_maintenance: Record<Feature, boolean>; reservation_minutes: number; tutorial: { title: string; url: string }; buy_code_contact_url: string } | null>(null);
   useEffect(() => {
     if (!data) return;
@@ -857,8 +935,9 @@ export function Settings() {
   return (
     <div>
       <PageHeader title="Pengaturan" desc="Konfigurasi non-secret website." />
-      {!s || !data ? <Loading /> : (
-        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (s.maintenance.enabled && !confirm("Aktifkan mode maintenance? Customer tidak bisa berbelanja.")) return; if (await run(save({ data: s }), "Pengaturan disimpan")) reload(); }}>
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {(!s || !data) && !error ? <Loading /> : !s || !data ? null : (
+        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (s.maintenance.enabled && !confirm("Aktifkan mode maintenance? Customer tidak bisa berbelanja.")) return; setSaving(true); const ok = await run(save({ data: s }), "Pengaturan disimpan"); setSaving(false); if (ok) reload(); }}>
           <div className="x-card space-y-3">
             <div><label className="x-label">Nama Website</label><input className="x-input" value={s.site_name} onChange={(e) => setS({ ...s, site_name: e.target.value })} /></div>
             <div><label className="x-label">Teks Sambutan</label><textarea className="x-input" rows={2} value={s.welcome_text} onChange={(e) => setS({ ...s, welcome_text: e.target.value })} /></div>
@@ -884,7 +963,7 @@ export function Settings() {
             {data.qris.configured ? <Pill t="green">TERKONFIGURASI · {data.qris.mode}</Pill> : <Pill t="amber">BELUM DIKONFIGURASI</Pill>}
             <p className="mt-2 text-muted-foreground">API Key disimpan aman dan tidak ditampilkan di sini. Status pembayaran dicek ke Kasera saat pembeli menekan "Cek Pembayaran" atau membuka toko. Pesanan PayinAja lama tetap dicek ke PayinAja.</p>
           </div>
-          <button className="x-btn-primary w-full">Simpan Pengaturan</button>
+          <button disabled={saving} className="x-btn-primary w-full">{saving ? <><Spin /> Menyimpan Pengaturan...</> : "Simpan Pengaturan"}</button>
         </form>
       )}
     </div>
@@ -894,11 +973,12 @@ export function Settings() {
 // ================= AUDIT =================
 export function Audit() {
   const f = useServerFn(A.listAudit);
-  const { data } = useLoad(() => f(), []);
+  const { data, error, loading, reload } = useLoad(() => f(), []);
   return (
     <div>
-      <PageHeader title="Admin Activity / Audit Log" desc="300 aktivitas admin terbaru." />
-      {!data ? <Loading /> : !data.length ? <Empty text="Belum ada aktivitas." /> : (
+      <PageHeader title="Admin Activity / Audit Log" desc="300 aktivitas admin terbaru." action={<button className="x-btn-ghost" disabled={loading} onClick={reload}><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {loading ? "Memuat..." : "Muat Ulang"}</button>} />
+      {error && <ErrorBox msg={error} onRetry={reload} />}
+      {!data && !error ? <Loading /> : !data?.length ? (!error && <Empty text="Belum ada aktivitas." />) : (
         <div className="x-card overflow-x-auto !p-0">
           <table className="x-table">
             <thead><tr><th>Waktu</th><th>Admin</th><th>Tindakan</th><th>Objek</th><th>Ringkasan</th></tr></thead>
@@ -923,6 +1003,8 @@ export function Admins() {
   const del = useServerFn(A.removeAdmin);
   const { data, error, reload } = useLoad(() => f(), []);
   const [form, setForm] = useState<{ email: string; password: string } | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div>
       <PageHeader title="Data Admin" desc="Buat akun admin baru dengan email dan password. Hanya admin utama yang bisa mengelola." action={<button className="x-btn-primary" onClick={() => setForm({ email: "", password: "" })}>+ Tambah Admin</button>} />
@@ -934,7 +1016,7 @@ export function Admins() {
               <div className="flex items-center gap-2">
                 {u.isSuper ? <Pill t="green">ADMIN UTAMA</Pill> : <Pill t="gray">ADMIN</Pill>}
                 {!u.isSuper && u.id !== data.me && (
-                  <button className="x-btn-danger" onClick={async () => { if (confirm(`Hapus admin ${u.email}?`) && (await run(del({ data: { id: u.id } }), "Admin dihapus"))) reload(); }}>Hapus</button>
+                  <button className="x-btn-danger" disabled={busyId === u.id} onClick={async () => { if (!confirm(`Hapus admin ${u.email}?`)) return; setBusyId(u.id); const ok = await run(del({ data: { id: u.id } }), "Admin dihapus"); setBusyId(null); if (ok) reload(); }}>{busyId === u.id ? <><Spin /> Menghapus...</> : "Hapus"}</button>
                 )}
               </div>
             </div>
@@ -943,10 +1025,10 @@ export function Admins() {
       )}
       <Modal open={!!form} onClose={() => setForm(null)} title="Tambah Admin">
         {form && (
-          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await run(add({ data: form }), "Admin baru berhasil dibuat")) { setForm(null); reload(); } }}>
+          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setCreating(true); const ok = await run(add({ data: form }), "Admin baru berhasil dibuat"); setCreating(false); if (ok) { setForm(null); reload(); } }}>
             <div><label className="x-label">Email</label><input required type="email" className="x-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
             <div><label className="x-label">Password (min. 8 karakter)</label><input required minLength={8} type="text" className="x-input" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
-            <button className="x-btn-primary w-full">Buat Admin</button>
+            <button disabled={creating} className="x-btn-primary w-full">{creating ? <><Spin /> Membuat Admin...</> : "Buat Admin"}</button>
           </form>
         )}
       </Modal>

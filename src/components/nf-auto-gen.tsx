@@ -20,6 +20,7 @@ export function NfAutoGen() {
   const [pending, setPending] = useState(false);
   const [links, setLinks] = useState<Links | null>(null);
   const [allowed, setAllowed] = useState(false);
+  const [quota, setQuota] = useState<{ used: number; limit: number | null; remaining: number | null } | null>(null);
   const [countries, setCountries] = useState<NfCountry[]>([]);
   const [country, setCountry] = useState("RANDOM");
   const [search, setSearch] = useState("");
@@ -63,10 +64,12 @@ export function NfAutoGen() {
         }
         accessGranted = true;
         setAllowed(true);
+        if (accessData.nf_quota) setQuota(accessData.nf_quota);
       }
 
       const res = await fetch("/api/public/nf-auto-gen", { credentials: "same-origin", headers: customerSessionHeaders(), ...(signal ? { signal } : {}) });
       const data = await res.json().catch(() => null);
+      if (data?.nf_quota) setQuota(data.nf_quota);
       if (res.status === 403) { setAllowed(false); setMessage(data?.error || "Khusus Reseller."); return; }
       if (!data || (!res.ok && res.status !== 502)) throw new Error("Gagal memuat layanan.");
       let list = readCountries({ data: { countries: data.countries } });
@@ -75,11 +78,13 @@ export function NfAutoGen() {
       }
       setCountries(list);
       setCountryWarning("");
-      if (!list.length) setSiteMode(true);
+      const curQuota = data?.nf_quota ?? quota;
+      if (!list.length && curQuota?.limit === null) setSiteMode(true);
+      else if (!list.length && curQuota?.remaining === 0) setMessage("Kuota Create Netflix hari ini sudah habis. Reset jam 00:00 WIB.");
     } catch {
       if (!signal?.aborted) {
-        if (accessGranted) setSiteMode(true);
-        else setMessage("Tidak dapat memeriksa akses. Coba muat ulang.");
+        if (accessGranted && quota?.limit === null) setSiteMode(true);
+        else setMessage("Tidak dapat memeriksa akses atau daftar negara. Coba muat ulang.");
       }
     } finally { if (!signal?.aborted) setLoading(false); }
   }
@@ -132,13 +137,21 @@ export function NfAutoGen() {
     try {
       const res = await fetch("/api/public/nf-auto-gen", { method: "POST", credentials: "same-origin", headers: customerSessionHeaders("application/json"), body: JSON.stringify({ country, hcaptchaToken: captcha }) });
       const data = await res.json().catch(() => ({}));
+      if (data.nf_quota) setQuota(data.nf_quota);
       if (res.ok) { setLinks(data.links); return; }
       if (res.status !== 502) throw new Error(data.error || "Gagal menghasilkan link.");
+      if (quota && quota.limit !== null && quota.remaining === 0) {
+        throw new Error(`Kuota Auto Create Netflix hari ini (${quota.limit}/${quota.limit}) sudah habis. Reset jam 00:00 WIB.`);
+      }
       let direct;
       try { direct = await ownerDirect("/api/generate", { method: "POST", body: { count: 1, country, stream: true, excludeEmails: [], hcaptchaToken: captcha }, timeoutMs: 60000 }); }
       catch { throw new Error(data.error || "Layanan NF V2 tidak dapat dihubungi. Coba lagi nanti."); }
       const found = direct.ok ? readGeneratedLinks(direct.text) : null;
       if (!found) throw new Error(direct.status === 400 || direct.status === 401 ? "CAPTCHA ditolak layanan. Selesaikan ulang CAPTCHA." : "Layanan belum mengembalikan link. Coba lagi.");
+      const qRes = await fetch("/api/public/c/nf_quota_consume", { method: "POST", credentials: "same-origin", headers: customerSessionHeaders("application/json"), body: "{}" });
+      const qData = await qRes.json().catch(() => ({}));
+      if (qData.nf_quota) setQuota(qData.nf_quota);
+      if (!qRes.ok) throw new Error(qData.message || "Kuota harian sudah habis.");
       setLinks(found);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Terjadi kesalahan jaringan.");
@@ -164,6 +177,14 @@ export function NfAutoGen() {
       {loading && <p role="status" className="mb-4 text-xs text-muted-foreground">Memuat layanan NF V2...</p>}
       {allowed && siteMode && <OwnerSiteFrame title="NF XEN V2" tab="auto" />}
       {allowed && !siteMode && !loading && <section className="space-y-4" aria-label="Generator NF V2">
+        {quota && (
+          <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Kuota Create Netflix hari ini</span>
+            <span className={quota.remaining === 0 ? "font-bold text-destructive" : "font-bold text-foreground"}>
+              {quota.limit === null ? "Tanpa Batas" : `${quota.remaining} / ${quota.limit} tersisa`}
+            </span>
+          </div>
+        )}
         <div className="space-y-2">
           <label htmlFor="nf-country-search" className="block text-sm font-semibold">Pilih Negara Cookie</label>
           <input id="nf-country-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau kode negara" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
@@ -178,9 +199,9 @@ export function NfAutoGen() {
         </div>
         <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><ShieldCheck className="size-4 shrink-0" />Selesaikan CAPTCHA sendiri, lalu tekan Create. Satu link dibuat dari negara pilihanmu.</p>
         <div ref={box} className="flex min-h-[78px] justify-center" />
-        <Button onClick={generate} disabled={!captcha || pending} className="w-full">
+        <Button onClick={generate} disabled={!captcha || pending || quota?.remaining === 0} className="w-full">
           {pending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Sparkles />}
-          {pending ? "Sedang membuat..." : "Create"}
+          {pending ? "Sedang membuat..." : quota?.remaining === 0 ? "Kuota Hari Ini Habis (Reset 00:00 WIB)" : "Create"}
         </Button>
       </section>}
       {message && <p role="alert" className="mt-4 flex items-start gap-2 text-xs leading-5 text-destructive"><X className="mt-0.5 size-4 shrink-0" />{message}</p>}

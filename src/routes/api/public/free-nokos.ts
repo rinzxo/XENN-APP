@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { localCorsPreflight, withLocalCors } from "@/lib/cors.server";
 import { countriesFor, messagesFor, nokosRequest, numberFeed, numbersFor, smsFeed } from "@/lib/free-nokos";
 
 const BASE = "https://weak-deloris-nothing672434-fe85179d.koyeb.app";
@@ -21,12 +22,14 @@ async function read(path: string, ttl: number): Promise<unknown> {
 }
 
 export const Route = createFileRoute("/api/public/free-nokos")({
-  server: { handlers: { POST: async ({ request }) => {
+  server: { handlers: {
+    OPTIONS: async ({ request }) => localCorsPreflight(request),
+    POST: async ({ request }) => withLocalCors(request, await (async () => {
     const headers = { "Cache-Control": "no-store" };
     const { getCustomer } = await import("@/lib/customer-api.server");
     const { membershipState } = await import("@/lib/reseller-api.server");
     const me = await getCustomer(request);
-    const gate = me ? await membershipState(me.id, "tools") : null;
+    const gate = me ? await membershipState(me.id, "tools", "auto_create") : null;
     if (!gate?.allowed) return Response.json({ error: gate?.message || "Silakan join Reseller untuk menggunakan Free Nokos Xen." }, { status: 403, headers });
     const parsed = nokosRequest.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return Response.json({ error: "Pilihan negara atau nomor tidak valid." }, { status: 400, headers });
@@ -43,5 +46,5 @@ export const Route = createFileRoute("/api/public/free-nokos")({
       console.warn("Free Nokos provider read failed", error instanceof Error ? error.name : "UnknownError");
       return Response.json({ error: "FreeNumber sedang tidak bisa dihubungi. Coba muat ulang nanti." }, { status: 502, headers });
     }
-  } } },
+  })()) } },
 });

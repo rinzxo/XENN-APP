@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { clearCached } from "./shared-cache.server";
 
 type Ctx = { supabase: SupabaseClient<Database>; userId: string; claims: { email?: string } & Record<string, unknown> };
 
@@ -33,4 +34,5 @@ export async function audit(
     entity_id: entityId,
     safe_metadata: meta as never,
   });
+  if (action !== "admin_login") clearCached();
 }
