@@ -53,12 +53,12 @@ const SERVICES = [
 ] as const;
 
 const GAMES = [
-  { key: 'Mobile Legends', label: 'Mobile Legends', kind: 'gamepad' },
-  { key: 'Free Fire', label: 'Free Fire', kind: 'flame' },
-  { key: 'PUBG', label: 'PUBG Mobile', kind: 'crosshair' },
-  { key: 'Genshin', label: 'Genshin Impact', kind: 'sparkles' },
-  { key: 'Valorant', label: 'Valorant', kind: 'valorant' },
-  { key: '', label: 'Game Lainnya', kind: 'gamepad' },
+  { key: 'Mobile Legends', label: 'Mobile Legends', kind: 'gamepad', logo: '/logos/ppob/ml.jpg' },
+  { key: 'Free Fire', label: 'Free Fire', kind: 'flame', logo: '/logos/ppob/ff.jpg' },
+  { key: 'PUBG', label: 'PUBG Mobile', kind: 'crosshair', logo: '/logos/ppob/pubg.jpg' },
+  { key: 'Genshin', label: 'Genshin Impact', kind: 'sparkles', logo: '/logos/ppob/genshin.jpg' },
+  { key: 'Valorant', label: 'Valorant', kind: 'valorant', logo: '/logos/ppob/valorant.webp' },
+  { key: '', label: 'Game Lainnya', kind: 'gamepad', logo: '' },
 ] as const;
 
 function renderServiceIcon(id: string) {
@@ -392,7 +392,15 @@ export default function HomeScreen() {
                       start={{ x: 0.15, y: 0 }}
                       end={{ x: 0.85, y: 1 }}
                       style={styles.gameCard}>
-                      {renderGameIcon(g.kind)}
+                      {g.logo && resolveMediaUrl(g.logo) ? (
+                        <Image
+                          source={{ uri: resolveMediaUrl(g.logo)! }}
+                          style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: '#101113' }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        renderGameIcon(g.kind)
+                      )}
                       <Text style={styles.gameLabel} numberOfLines={1}>
                         {g.label}
                       </Text>

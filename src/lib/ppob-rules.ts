@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ppobImage } from './ppob-images';
 
 export const ppobCategory = z.enum(['pulsa', 'kuota', 'game', 'ppob']);
 export type PpobCategory = z.infer<typeof ppobCategory>;
@@ -38,10 +39,10 @@ export function products(catalog: ProviderCatalog): CatalogProduct[] {
 }
 export function needsServer(gameName: string) { return /mobile legends|magic chess/i.test(gameName); }
 export function publicCatalog(catalog: ProviderCatalog) {
-  const games = new Map<number, { id: number; name: string; category: PpobCategory; targetType: string; denoms: { id: number; name: string; price: number }[]; servers: { code: string; name: string }[] }>();
+  const games = new Map<number, { id: number; name: string; image: string; category: PpobCategory; targetType: string; denoms: { id: number; name: string; price: number }[]; servers: { code: string; name: string }[] }>();
   for (const p of products(catalog)) {
     let g = games.get(p.gameId);
-    if (!g) { g = { id: p.gameId, name: p.gameName, category: p.category, targetType: needsServer(p.gameName) ? 'server' : '', denoms: [], servers: [] }; games.set(p.gameId, g); }
+    if (!g) { g = { id: p.gameId, name: p.gameName, image: ppobImage(p.gameName), category: p.category, targetType: needsServer(p.gameName) ? 'server' : '', denoms: [], servers: [] }; games.set(p.gameId, g); }
     g.denoms.push({ id: stableId(p.code), name: p.name, price: sellingPrice(p.cost) });
   }
   for (const g of games.values()) g.denoms.sort((x, y) => x.price - y.price);

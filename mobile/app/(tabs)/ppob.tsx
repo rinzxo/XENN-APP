@@ -15,6 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { resolveMediaUrl } from '@/lib/config';
 import { formatIdr } from '@/lib/format';
 import { showNotice } from '@/lib/notify';
 import { useThemeColors } from '@/lib/theme';
@@ -25,6 +26,7 @@ type PpobTab = 'pulsa' | 'kuota' | 'game' | 'ppob' | 'history';
 type PpobGame = {
   id: number;
   name: string;
+  image?: string;
   category: 'pulsa' | 'kuota' | 'game' | 'ppob';
   targetType: string;
   denoms: { id: number; name: string; price: number }[];
@@ -293,9 +295,18 @@ export default function PpobScreen() {
         <View style={{ gap: 14 }}>
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>
-                {selectedGame.name}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                {resolveMediaUrl(selectedGame.image) ? (
+                  <Image
+                    source={{ uri: resolveMediaUrl(selectedGame.image)! }}
+                    style={styles.gameLogoLg}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '800', flex: 1 }} numberOfLines={2}>
+                  {selectedGame.name}
+                </Text>
+              </View>
               <Pressable
                 onPress={() => {
                   setSelectedGame(null);
@@ -404,22 +415,36 @@ export default function PpobScreen() {
             </View>
           ) : (
             <View style={styles.denomGrid}>
-              {filteredGames.map((g) => (
-                <Pressable
-                  key={g.id}
-                  onPress={() => {
-                    setSelectedGame(g);
-                    setSelectedDenom(null);
-                  }}
-                  style={styles.denomCard}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }} numberOfLines={2}>
-                    {g.name}
-                  </Text>
-                  <Text style={{ color: '#8A9395', fontSize: 11, marginTop: 4 }}>
-                    {g.denoms.length} produk
-                  </Text>
-                </Pressable>
-              ))}
+              {filteredGames.map((g) => {
+                const logo = resolveMediaUrl(g.image);
+                return (
+                  <Pressable
+                    key={g.id}
+                    onPress={() => {
+                      setSelectedGame(g);
+                      setSelectedDenom(null);
+                    }}
+                    style={styles.gameGridCard}>
+                    {logo ? (
+                      <Image source={{ uri: logo }} style={styles.gameLogo} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.gameLogoFallback}>
+                        <Text style={{ color: '#A7A9AE', fontWeight: '800', fontSize: 13 }}>
+                          {g.name.slice(0, 2).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' }} numberOfLines={2}>
+                        {g.name}
+                      </Text>
+                      <Text style={{ color: '#8A9395', fontSize: 11, marginTop: 3 }}>
+                        {g.denoms.length} produk
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
         </>
@@ -550,6 +575,37 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.10)',
     borderRadius: 14,
     padding: 13,
+  },
+  gameGridCard: {
+    width: '48%',
+    backgroundColor: '#17181B',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 14,
+    padding: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  gameLogo: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#101113',
+  },
+  gameLogoLg: {
+    width: 42,
+    height: 42,
+    borderRadius: 11,
+    backgroundColor: '#101113',
+  },
+  gameLogoFallback: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#202125',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   denomCardOn: { borderColor: '#3DBE9A', backgroundColor: 'rgba(61,190,154,0.10)' },
   payBtn: {
