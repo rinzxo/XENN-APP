@@ -39,13 +39,12 @@ describe("host-based subdomain routing", () => {
     expect(blocked?.status).toBe(404);
   });
 
-  it("blocks /admin and redirects / on root domain while keeping /api, /tools, and /gift active", () => {
+  it("returns 404 on / and /admin on root domain while keeping /api, /tools, and /gift active", () => {
     const blockedAdmin = resolveHostRouting(req("https://xensyismesupply.web.id/admin"));
     expect(blockedAdmin?.status).toBe(404);
 
-    const rootRedirect = resolveHostRouting(req("https://xensyismesupply.web.id/"));
-    expect(rootRedirect?.status).toBe(302);
-    expect(rootRedirect?.headers.get("location")).toBe("https://download.xensyismesupply.web.id/");
+    const blockedRoot = resolveHostRouting(req("https://xensyismesupply.web.id/"));
+    expect(blockedRoot?.status).toBe(404);
 
     expect(resolveHostRouting(req("https://xensyismesupply.web.id/api/public/c/bootstrap"))).toBeNull();
     expect(resolveHostRouting(req("https://xensyismesupply.web.id/tools/nf-xen"))).toBeNull();

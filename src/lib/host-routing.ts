@@ -29,7 +29,7 @@ function isStaticOrInternalPath(pathname: string): boolean {
  * Enforces subdomain separation in production:
  * - admin.xensyismesupply.web.id    -> Admin panel only (/ -> /admin)
  * - download.xensyismesupply.web.id -> APK/iOS download landing page (/admin -> 404)
- * - xensyismesupply.web.id          -> API, WebView tools (/tools/*), /gift/*, /masuk only; / -> download host, /admin -> 404
+ * - xensyismesupply.web.id          -> API, WebView tools (/tools/*), /gift/*, /masuk only; / and /admin -> 404
  */
 export function resolveHostRouting(request: Request): Response | null {
   const url = new URL(request.url);
@@ -97,7 +97,7 @@ export function resolveHostRouting(request: Request): Response | null {
       if (process.env["WEB_STOREFRONT_ENABLED"] === "true") {
         return null;
       }
-      return Response.redirect(`https://${downloadHost}/`, 302);
+      return new Response("Not Found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
     // Keep /api/*, /tools/* (APK WebViews), /gift/*, /masuk, /privacy, /docs, /support* reachable
     return null;
