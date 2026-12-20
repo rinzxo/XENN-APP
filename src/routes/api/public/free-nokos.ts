@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { localCorsPreflight, withLocalCors } from "@/lib/cors.server";
-import { countriesFor, messagesFor, nokosRequest, numberFeed, numbersFor, smsFeed } from "@/lib/free-nokos";
+import { countriesFor, messagesFor, nokosRequest, numberFeed, numbersFor, numbersFromOtps, smsFeed } from "@/lib/free-nokos";
 
 const BASE = "https://weak-deloris-nothing672434-fe85179d.koyeb.app";
 const cache = new Map<string, { expires: number; data: unknown }>();
@@ -34,13 +34,22 @@ export const Route = createFileRoute("/api/public/free-nokos")({
     const parsed = nokosRequest.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return Response.json({ error: "Pilihan negara atau nomor tidak valid." }, { status: 400, headers });
     try {
-      const numbers = numberFeed.parse(await read("/api/numbers", 60000)).numbers;
+      const [numRaw, otpRaw] = await Promise.all([
+        read("/api/numbers", 60000).catch(() => ({ success: true, numbers: [] })),
+        read("/api/otps?limit=500", 5000),
+      ]);
+      const feed = smsFeed.parse(otpRaw);
+      const fromInventory = numberFeed.safeParse(numRaw).success ? numberFeed.parse(numRaw).numbers : [];
+      const mergedMap = new Map(fromInventory.map((n) => [n.number, n]));
+      for (const n of numbersFromOtps(feed)) {
+        if (!mergedMap.has(n.number)) mergedMap.set(n.number, n);
+      }
+      const numbers = [...mergedMap.values()];
       const body = parsed.data;
       if (body.action === "countries") return Response.json({ countries: countriesFor(numbers) }, { headers });
       const available = numbersFor(numbers, body.country);
       if (body.action === "numbers") return Response.json({ numbers: available }, { headers });
       if (!available.includes(body.number)) return Response.json({ error: "Nomor sudah tidak tersedia. Pilih nomor lain." }, { status: 400, headers });
-      const feed = smsFeed.parse(await read("/api/otps?limit=500", 5000));
       return Response.json({ messages: messagesFor(feed, body.number) }, { headers });
     } catch (error) {
       console.warn("Free Nokos provider read failed", error instanceof Error ? error.name : "UnknownError");

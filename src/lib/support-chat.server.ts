@@ -5,7 +5,7 @@ import { needsAdminHelp, STORE_GUIDE } from "./support-rules";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const GEMINI_CHAT_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse";
 
 const messagesSchema = z.object({
   messages: z

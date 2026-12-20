@@ -19,8 +19,40 @@ export const numberFeed = z.object({ success: z.literal(true), numbers: z.array(
 export type PublicNumber = z.infer<typeof numberFeed>["numbers"][number];
 export const smsFeed = z.object({ success: z.literal(true), otps: z.array(z.object({
   id: z.union([z.string(), z.number()]), number: z.string(), message: z.string().max(10000),
+  country: z.string().nullish(),
   sender: z.string().nullish(), time: z.string().nullish(), otp: z.union([z.string(), z.number()]).nullish(),
 })).max(1000) });
+
+const CALLING_CODES: Record<string, string> = {
+  "indonesia": "62", "malaysia": "60", "philippines": "63", "russian federation": "7", "russia": "7",
+  "hong kong": "852", "united states": "1", "canada": "1", "united kingdom": "44", "india": "91",
+  "benin": "229", "togo": "228", "nepal": "977", "cote d'ivoire": "225", "côte d'ivoire": "225",
+  "ivory coast": "225", "vietnam": "84", "thailand": "66", "singapore": "65", "brazil": "55",
+  "france": "33", "germany": "49", "netherlands": "31", "poland": "48", "ukraine": "380",
+};
+
+function codeForCountry(name: string): string {
+  const key = name.trim().toLowerCase();
+  if (CALLING_CODES[key]) return CALLING_CODES[key]!;
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 900;
+  return String(9000 + h);
+}
+
+/** Extracts active 6-16 digit numbers from FreeNumber's live /api/otps feed when /api/numbers is sparse. */
+export function numbersFromOtps(feed: z.infer<typeof smsFeed>): PublicNumber[] {
+  const seen = new Set<string>();
+  const out: PublicNumber[] = [];
+  for (const row of feed.otps) {
+    const country = (row.country ?? "").trim();
+    if (!country) continue;
+    const parsed = phoneNumber.safeParse(row.number);
+    if (!parsed.success || seen.has(parsed.data)) continue;
+    seen.add(parsed.data);
+    out.push({ country, countryCode: codeForCountry(country), number: parsed.data });
+  }
+  return out;
+}
 
 export function countriesFor(numbers: PublicNumber[]) {
   return [...new Map(numbers.map((n) => [n.countryCode, { id: n.countryCode, name: n.country.toLowerCase() === "indonesia" ? "Indonesia" : n.country }])).values()]

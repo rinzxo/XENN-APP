@@ -18,7 +18,7 @@ export function OwnerSiteFrame({ title, tab }: { title: string; tab: keyof typeo
   const wrap = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [width, setWidth] = useState(SITE_W);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(tab === "auto");
   const [key, setKey] = useState(0);
 
   useEffect(() => {
@@ -64,13 +64,9 @@ export function OwnerSiteFrame({ title, tab }: { title: string; tab: keyof typeo
           referrerPolicy="no-referrer"
         />
       </div>
-      {ready && <Button variant="ghost" size="sm" className="mt-2 w-full text-xs text-muted-foreground" onClick={() => { setReady(false); setKey((k) => k + 1); }}>
+      {ready && <Button variant="ghost" size="sm" className="mt-2 w-full text-xs text-muted-foreground" onClick={() => { setReady(tab === "auto"); setKey((k) => k + 1); }}>
         <RotateCcw />Muat ulang {t.label}
       </Button>}
-      <aside className="mt-4 space-y-2 rounded-lg border border-border p-3">
-        <p className="text-xs leading-5 text-muted-foreground">Jika tampilan atau verifikasi situs asal gagal, coba buka di tab terpisah. Pesanan belum dinyatakan berhasil; jangan kirim ulang jika statusnya belum jelas.</p>
-        <Button asChild variant="outline" className="w-full"><a href={SUNTIK_ORIGIN} target="_blank" rel="noopener noreferrer">Buka {title === "Suntik Xen" ? "Suntik" : title} di situs asal</a></Button>
-      </aside>
     </section>
   );
 }

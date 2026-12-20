@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countriesFor, messagesFor, nokosRequest, numberFeed, numbersFor } from "./free-nokos";
+import { countriesFor, messagesFor, nokosRequest, numberFeed, numbersFor, numbersFromOtps } from "./free-nokos";
 
 const numbers = [
   { country: "indonesia", countryCode: "62", number: "628123456789" },
@@ -31,4 +31,18 @@ describe("Free Nokos Xen selection", () => {
     { id: "two", number: "601127461527", message: "Kode 111111" },
   ] }, "628123456789")).toEqual([{ id: "one", from: "Example", text: "Kode Anda 482913", time: "", codes: ["482913"] }]));
   it("does not allow a URL to be submitted as a number", () => expect(nokosRequest.safeParse({ action: "messages", country: "62", number: "https://example.com" }).success).toBe(false));
+  it("extracts active numbers from /api/otps when /api/numbers inventory is sparse", () => {
+    const derived = numbersFromOtps({
+      success: true,
+      otps: [
+        { id: "1", country: "Russian Federation", number: "79236206512", message: "Code 123456" },
+        { id: "2", country: "Philippines", number: "639938440939", message: "Code 654321" },
+        { id: "3", country: "Russian Federation", number: "79236206512", message: "Dup" },
+      ],
+    });
+    expect(derived).toEqual([
+      { country: "Russian Federation", countryCode: "7", number: "79236206512" },
+      { country: "Philippines", countryCode: "63", number: "639938440939" },
+    ]);
+  });
 });
