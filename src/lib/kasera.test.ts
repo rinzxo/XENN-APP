@@ -30,7 +30,7 @@ describe("Kasera provider confirmation", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(transaction)));
     vi.stubGlobal("fetch", fetchMock);
     const data = await payCreate("XEN-TEST", 1000, "Pembeli");
-    expect(data.qris_image).toMatch(/^data:image\/svg\+xml/);
+    expect(data.qris_image).toMatch(/^data:image\/png;base64,/);
     const call = fetchMock.mock.calls[0];
     if (!call) throw new Error("Expected a Kasera request");
     const [url, init] = call;

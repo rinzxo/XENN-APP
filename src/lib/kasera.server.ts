@@ -91,14 +91,16 @@ export async function payCreate(orderCode: string, amount: number, customerName:
   if (latest.payment?.type !== "qr" || !latest.payment.qr_string) {
     throw new Error("QRIS_NOT_READY");
   }
-  const svg = await QRCode.toString(latest.payment.qr_string, {
-    type: "svg",
+  // Emit PNG data URL (not SVG) so React Native <Image> on Android/iOS and web <img> all render QRIS cleanly.
+  const qrisImage = await QRCode.toDataURL(latest.payment.qr_string, {
+    type: "image/png",
+    width: 512,
     margin: 4,
     errorCorrectionLevel: "M",
   });
   return {
     ...normalize(latest),
-    qris_image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    qris_image: qrisImage,
   };
 }
 
