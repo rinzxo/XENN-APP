@@ -56,15 +56,15 @@ describe("subscription tier capabilities", () => {
     expect(planCapabilities(365)).toEqual(expected);
   });
 
-  it("gift_pass (7-day link) and admin gift via ID grant full access (unlimited NF + Method)", () => {
-    const giftPass = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift_pass" };
-    const adminGift = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift" };
-    const expectedShortGift = { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 0 };
-    expect(membershipCapabilities(giftPass, now)).toEqual(expectedShortGift);
-    expect(membershipCapabilities(adminGift, now)).toEqual(expectedShortGift);
-    expect(resellerGate(giftPass, now, "methods").allowed).toBe(true);
-    expect(resellerGate(adminGift, now, "methods").allowed).toBe(true);
-    expect(resellerGate(giftPass, now, "gift_passes").allowed).toBe(false);
+  it("gift_pass and admin gift follow the exact capability tier of their gifted duration", () => {
+    const gift10 = { status: "active", expires_at: "2026-11-19T00:00:00Z", duration_days: 10, source: "gift" };
+    const gift30 = { status: "active", expires_at: "2026-12-09T00:00:00Z", duration_days: 30, source: "gift" };
+    const gift365 = { status: "active", expires_at: "2027-11-09T00:00:00Z", duration_days: 365, source: "gift" };
+    const giftPass7 = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift_pass" };
+    expect(membershipCapabilities(gift10, now)).toEqual({ auto_create: true, nf_daily_limit: 10, methods: false, gift_passes: 0 });
+    expect(membershipCapabilities(giftPass7, now)).toEqual({ auto_create: true, nf_daily_limit: 10, methods: false, gift_passes: 0 });
+    expect(membershipCapabilities(gift30, now)).toEqual({ auto_create: true, nf_daily_limit: 50, methods: false, gift_passes: 0 });
+    expect(membershipCapabilities(gift365, now)).toEqual({ auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3 });
     expect(planCapabilities(null, "gift")).toEqual({ auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3 });
   });
 });

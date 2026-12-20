@@ -34,24 +34,13 @@ export function nfQuotaExceededMessage(limit: number | null): string {
 }
 
 /**
- * Capability tiers by plan duration & source:
- * - source='gift' (Admin Gift via Customer ID) or source='gift_pass' (7-day Gift Link):
- *   FULL ACCESS (Auto Create unlimited + Method included). Only >= 365d / Lifetime gets 3x Gift Pass slots.
- * - < 30 days paid (e.g. 10 days): Auto Create included (Netflix 10x/day), no Method, no Gift Pass
- * - 30..364 days paid (e.g. 1 month / 30 days): Auto Create included (Netflix 50x/day), no Method, no Gift Pass
- * - >= 365 days or null (1 year / Lifetime / Owner): Auto Create unlimited, Method included, 3x 7-day Gift Pass links
+ * Capability tiers by plan duration (applies equally to paid orders, 7-day gift_pass, and admin gift via ID):
+ * - < 30 days (e.g. 7-day Gift Pass or 10-day plan/gift): all catalog & tools, Auto Create Netflix 10x/day, no Method, no Gift Pass
+ * - 30..364 days (e.g. 30-day plan/gift): all catalog & tools, Auto Create Netflix 50x/day, no Method, no Gift Pass
+ * - >= 365 days or null (1 year / Lifetime / Admin Lifetime): all catalog & tools, Auto Create unlimited, Method included, 3x 7-day Gift Pass links
  */
-export function planCapabilities(durationDays: number | null | undefined, source?: string | null): PlanCapabilities {
-  const isYearlyOrLifetime = durationDays === null || durationDays === undefined || durationDays >= 365;
-  if (source === "gift" || source === "gift_pass") {
-    return {
-      auto_create: true,
-      nf_daily_limit: null,
-      methods: true,
-      gift_passes: isYearlyOrLifetime ? YEARLY_GIFT_PASS_COUNT : 0,
-    };
-  }
-  if (isYearlyOrLifetime) {
+export function planCapabilities(durationDays: number | null | undefined, _source?: string | null): PlanCapabilities {
+  if (durationDays === null || durationDays === undefined || durationDays >= 365) {
     return {
       auto_create: true,
       nf_daily_limit: null,
