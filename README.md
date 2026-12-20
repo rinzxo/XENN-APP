@@ -22,21 +22,21 @@ Platform digital storefront, panel admin, dan aplikasi mobile native (Android & 
 ```mermaid
 flowchart TB
     subgraph Client["Aplikasi Pengguna"]
-        WEB["Web Storefront & Admin (/ , /admin)"]
-        APP["Native App Android & iOS (mobile/)"]
+        WEB["Web Storefront & Admin"]
+        APP["Native App Android & iOS"]
     end
 
-    subgraph Server["Server Web & API (TanStack Start + Nitro / Vercel)"]
+    subgraph Server["Server Web & API (Vercel)"]
         API["Customer, Reseller v1, PPOB, Jaspay & Tools API"]
         CACHE["Single-Flight Cache & CDN Media Cache"]
-        ADMIN_API["Admin Server Functions & Proxy Upload R2"]
+        ADMIN_API["Admin Functions & Proxy Upload R2"]
     end
 
     subgraph Data["Database, Auth & Storage"]
-        DB[("Supabase Postgres\n(RLS + Locking SQL)")]
-        AUTH["Supabase Auth + Brevo SMTP\n(OTP & Reset Sandi)"]
-        SB_MEDIA["Supabase Storage (media)\nLogo, Popup & Avatar"]
-        R2["Cloudflare R2 (Privat)\nFoto & Video Method"]
+        DB[("Supabase Postgres (RLS & Locking SQL)")]
+        AUTH["Supabase Auth + Brevo SMTP"]
+        SB_MEDIA["Supabase Storage (Logo, Popup, Avatar)"]
+        R2["Cloudflare R2 Privat (Foto & Video Method)"]
     end
 
     subgraph External["Layanan Pihak Ketiga"]
@@ -66,16 +66,16 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    A["Daftar / Masuk (Email + Password)"] --> B["Langsung Masuk Beranda\n(Tanpa blokir OTP awal)"]
+    A["Daftar / Masuk (Email + Password)"] --> B["Langsung Masuk Beranda"]
     B --> C{"Pilih Aksi"}
-    C -->|"Beli Produk / Langganan"| D["Buat Order (QRIS Kasera / Saldo)"]
-    D --> E["Locking SQL\n(Anti dobel stok & saldo)"]
-    E --> F["Akun Masuk Library /\nLangganan Aktif"]
-    C -->|"Auto Create Netflix"| G["Cek Kuota Harian WIB\n(10x / 50x / Tanpa Batas)"]
-    G --> H["Generate Link NFToken\n(Auto-refund kuota jika gagal)"]
-    C -->|"Paket 1 Tahun / Lifetime"| I["Dapat 3 Slot Link Gift\n(/gift/GIFT-...)"]
-    I --> J["Teman Klik Link & Klaim\n(Aktif 7 Hari, maks 1x/akun)"]
-    C -->|"Klaim Trial / API Key / Tarik Referral"| K["Verifikasi Email OTP\n(via Brevo SMTP)"]
+    C -->|"Beli Produk / Langganan"| D["Buat Order (QRIS / Saldo)"]
+    D --> E["Locking SQL (Anti dobel stok)"]
+    E --> F["Akun Masuk Library / Aktif"]
+    C -->|"Auto Create Netflix"| G["Cek Kuota Harian WIB (10x / 50x / Unlimited)"]
+    G --> H["Generate Link NFToken (Auto-refund jika gagal)"]
+    C -->|"Paket 1 Tahun / Lifetime"| I["Dapat 3 Slot Link Gift (/gift/KODE)"]
+    I --> J["Teman Klaim Link (Aktif 7 Hari, 1x per akun)"]
+    C -->|"Trial / API Key / Tarik Referral"| K["Verifikasi Email OTP (Brevo SMTP)"]
 ```
 
 ---
