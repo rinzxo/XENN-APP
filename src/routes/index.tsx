@@ -23,6 +23,7 @@ export const Route = createFileRoute("/")({
 
         const html = renderAppLandingHtml({
           apkUrl: process.env["APK_DOWNLOAD_URL"],
+          iosUrl: process.env["IOS_PWA_URL"],
           versionLabel: process.env["APK_VERSION_LABEL"] || "v1.0.0",
         });
         return new Response(html, {

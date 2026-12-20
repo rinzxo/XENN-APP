@@ -19,13 +19,24 @@ function safeDownloadUrl(raw: string | undefined | null): string | null {
   return null;
 }
 
-export function renderAppLandingHtml(opts: { apkUrl?: string | null | undefined; versionLabel?: string | null | undefined }): string {
+export function renderAppLandingHtml(opts: {
+  apkUrl?: string | null | undefined;
+  iosUrl?: string | null | undefined;
+  versionLabel?: string | null | undefined;
+}): string {
   const apkUrl = safeDownloadUrl(opts.apkUrl);
+  const iosUrl = safeDownloadUrl(opts.iosUrl);
   const version = (opts.versionLabel || "v1.0.0").trim().slice(0, 24);
 
-  const ctaHtml = apkUrl
+  const apkCtaHtml = apkUrl
     ? `<a href="${escapeHtml(apkUrl)}" class="cta-primary" rel="noopener noreferrer">Download APK Android (${escapeHtml(version)})</a>`
     : `<button type="button" class="cta-disabled" disabled aria-disabled="true">Link Download APK Segera Tersedia</button>`;
+
+  const iosCtaHtml = iosUrl
+    ? `<a href="${escapeHtml(iosUrl)}" class="cta-secondary" rel="noopener noreferrer">Buka Versi iOS (iPhone / iPad)</a>`
+    : "";
+
+  const ctaHtml = `${apkCtaHtml}${iosCtaHtml}`;
 
   return `<!doctype html>
 <html lang="id">
@@ -157,6 +168,23 @@ export function renderAppLandingHtml(opts: { apkUrl?: string | null | undefined;
     }
     .cta-primary:hover { opacity: 0.92; }
     .cta-primary:active { transform: scale(0.98); }
+    .cta-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      border: 1px solid rgba(61, 190, 154, 0.45);
+      background: rgba(61, 190, 154, 0.14);
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 800;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .cta-secondary:hover { opacity: 0.9; }
+    .cta-secondary:active { transform: scale(0.98); }
     .cta-disabled {
       display: inline-flex;
       align-items: center;
@@ -308,14 +336,14 @@ export function renderAppLandingHtml(opts: { apkUrl?: string | null | undefined;
       <section class="hero" aria-label="Unduh aplikasi Xensyisme">
         <div>
           <p class="eyebrow">Khusus Aplikasi Resmi</p>
-          <h1>Akses Xensyisme Langsung dari Aplikasi Android</h1>
+          <h1>Akses Xensyisme Langsung dari Aplikasi Resmi</h1>
           <p class="lead">
-            Versi web toko ditutup sementara agar akses lebih cepat dan stabil. Unduh aplikasi resmi Xensyisme untuk mengakses katalog produk digital, Auto Create, Method eksklusif, PPOB, dan saldo reseller.
+            Versi web toko ditutup agar akses lebih cepat dan stabil. Pengguna Android dapat mengunduh APK resmi, sedangkan pengguna iPhone dan iPad dapat langsung memakai versi iOS (Add to Home Screen) dengan tampilan identik.
           </p>
           <div class="cta-row">
             ${ctaHtml}
           </div>
-          <p class="meta-note">Android 8.0+ · Login dan daftar pakai email langsung masuk tanpa tunggu OTP awal.</p>
+          <p class="meta-note">Android 8.0+ &amp; iOS Safari · Login dan daftar pakai email langsung masuk tanpa tunggu OTP awal.</p>
         </div>
         <div class="hero-mark" aria-hidden="true">
           <img src="/icons/icon-512.png" alt="" width="184" height="184" fetchpriority="high" />
@@ -345,11 +373,20 @@ export function renderAppLandingHtml(opts: { apkUrl?: string | null | undefined;
       </section>
 
       <section class="section" aria-labelledby="cara-title">
-        <h2 id="cara-title">Cara Instal APK</h2>
+        <h2 id="cara-title">Cara Instal di Android (APK)</h2>
         <ol class="steps">
           <li><span class="step-num">1</span><span>Tekan tombol <strong>Download APK Android</strong> di atas untuk mengunduh file instalasi resmi.</span></li>
           <li><span class="step-num">2</span><span>Buka file APK yang selesai diunduh. Jika muncul peringatan izin, aktifkan <strong>Izinkan dari sumber ini</strong>.</span></li>
           <li><span class="step-num">3</span><span>Buka aplikasi Xensyisme, lalu masuk atau daftar dengan email kamu.</span></li>
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="ios-title">
+        <h2 id="ios-title">Cara Pasang di iPhone / iPad (iOS)</h2>
+        <ol class="steps">
+          <li><span class="step-num">1</span><span>Buka tombol <strong>Buka Versi iOS</strong> di atas menggunakan browser <strong>Safari</strong>.</span></li>
+          <li><span class="step-num">2</span><span>Ketuk ikon <strong>Bagikan (Share)</strong> di bagian bawah Safari, lalu pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong>.</span></li>
+          <li><span class="step-num">3</span><span>Buka ikon <strong>Xensyisme</strong> dari layar utama iPhone kamu untuk tampilan layar penuh seperti aplikasi native.</span></li>
         </ol>
       </section>
     </main>

@@ -1,12 +1,28 @@
-const LOCAL_CORS_ORIGINS = new Set(["http://localhost:8081", "http://127.0.0.1:8081"]);
+const STATIC_ALLOWED_ORIGINS = new Set([
+  "http://localhost:8081",
+  "http://127.0.0.1:8081",
+  "https://ios.xensyismesupply.web.id",
+]);
+
+function allowedOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  if (STATIC_ALLOWED_ORIGINS.has(origin)) return true;
+  const configured = (process.env["IOS_PWA_URL"] || "").trim();
+  if (!configured) return false;
+  try {
+    return new URL(configured).origin === origin;
+  } catch {
+    return false;
+  }
+}
 
 export function isLocalDevOrigin(origin: string | null): boolean {
-  return Boolean(origin && LOCAL_CORS_ORIGINS.has(origin));
+  return allowedOrigin(origin);
 }
 
 export function localCorsHeaders(request: Request): Record<string, string> {
   const origin = request.headers.get("origin") || "";
-  if (!LOCAL_CORS_ORIGINS.has(origin)) return {};
+  if (!allowedOrigin(origin)) return {};
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, OPTIONS",
