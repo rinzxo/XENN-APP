@@ -55,6 +55,18 @@ describe("subscription tier capabilities", () => {
     expect(resellerGate(yearly, now, "gift_passes").allowed).toBe(true);
     expect(planCapabilities(365)).toEqual(expected);
   });
+
+  it("gift_pass (7-day link) and admin gift via ID grant full access (unlimited NF + Method)", () => {
+    const giftPass = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift_pass" };
+    const adminGift = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift" };
+    const expectedShortGift = { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 0 };
+    expect(membershipCapabilities(giftPass, now)).toEqual(expectedShortGift);
+    expect(membershipCapabilities(adminGift, now)).toEqual(expectedShortGift);
+    expect(resellerGate(giftPass, now, "methods").allowed).toBe(true);
+    expect(resellerGate(adminGift, now, "methods").allowed).toBe(true);
+    expect(resellerGate(giftPass, now, "gift_passes").allowed).toBe(false);
+    expect(planCapabilities(null, "gift")).toEqual({ auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3 });
+  });
 });
 
 describe("effectivePlanPrice", () => {

@@ -1,4 +1,9 @@
-export type MembershipRow = { status: string; expires_at: string | null; duration_days?: number | null } | null;
+export type MembershipRow = {
+  status: string;
+  expires_at: string | null;
+  duration_days?: number | null;
+  source?: string | null;
+} | null;
 export type MembershipCapability = "auto_create" | "methods" | "gift_passes";
 export type PlanCapabilities = {
   auto_create: boolean;
@@ -29,13 +34,24 @@ export function nfQuotaExceededMessage(limit: number | null): string {
 }
 
 /**
- * Capability tiers by plan duration:
- * - < 30 days (e.g. 10 days or 7-day Gift Pass): Auto Create included (Netflix 10x/day), no Method, no Gift Pass
- * - 30..364 days (e.g. 1 month / 30 days): Auto Create included (Netflix 50x/day), no Method, no Gift Pass
+ * Capability tiers by plan duration & source:
+ * - source='gift' (Admin Gift via Customer ID) or source='gift_pass' (7-day Gift Link):
+ *   FULL ACCESS (Auto Create unlimited + Method included). Only >= 365d / Lifetime gets 3x Gift Pass slots.
+ * - < 30 days paid (e.g. 10 days): Auto Create included (Netflix 10x/day), no Method, no Gift Pass
+ * - 30..364 days paid (e.g. 1 month / 30 days): Auto Create included (Netflix 50x/day), no Method, no Gift Pass
  * - >= 365 days or null (1 year / Lifetime / Owner): Auto Create unlimited, Method included, 3x 7-day Gift Pass links
  */
-export function planCapabilities(durationDays: number | null | undefined): PlanCapabilities {
-  if (durationDays === null || durationDays === undefined || durationDays >= 365) {
+export function planCapabilities(durationDays: number | null | undefined, source?: string | null): PlanCapabilities {
+  const isYearlyOrLifetime = durationDays === null || durationDays === undefined || durationDays >= 365;
+  if (source === "gift" || source === "gift_pass") {
+    return {
+      auto_create: true,
+      nf_daily_limit: null,
+      methods: true,
+      gift_passes: isYearlyOrLifetime ? YEARLY_GIFT_PASS_COUNT : 0,
+    };
+  }
+  if (isYearlyOrLifetime) {
     return {
       auto_create: true,
       nf_daily_limit: null,
@@ -67,7 +83,7 @@ export function resellerGate(m: MembershipRow, now: Date, cap?: MembershipCapabi
     return { allowed: false, code: "RESELLER_EXPIRED", message: EXPIRED_MESSAGE };
   }
   if (cap) {
-    const caps = planCapabilities(m.duration_days);
+    const caps = planCapabilities(m.duration_days, m.source);
     if (cap === "auto_create" && !caps.auto_create) {
       return { allowed: false, code: "PLAN_UPGRADE_REQUIRED", message: AUTO_CREATE_UPGRADE_MESSAGE };
     }
@@ -85,7 +101,7 @@ export function membershipCapabilities(m: MembershipRow, now: Date): PlanCapabil
   if (!resellerGate(m, now).allowed || !m) {
     return { auto_create: false, nf_daily_limit: 0, methods: false, gift_passes: 0 };
   }
-  return planCapabilities(m.duration_days);
+  return planCapabilities(m.duration_days, m.source);
 }
 
 /** An expired payment source must not hide another active paid entitlement. */

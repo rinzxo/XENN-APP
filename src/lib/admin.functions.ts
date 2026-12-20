@@ -802,35 +802,27 @@ export const amISuper = createServerFn({ method: "POST" }).middleware([requireSu
   return { isSuper: a.isSuper };
 });
 
-// ---------- methods (1-year / lifetime exclusive) ----------
+// ---------- methods (1-year / lifetime / gift exclusive) ----------
 export const listMethods = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { db } = await requireAdmin(context);
-  const { r2Config, signMethodMediaUrl } = await import("./r2.server");
-  const [{ data: rows, error: mErr }, { data: mediaRows, error: mmErr }] = await Promise.all([
-    db.from("methods").select("*").order("display_order").order("created_at", { ascending: false }),
-    db.from("method_media").select("*").order("display_order").order("created_at"),
-  ]);
-  if (mErr || mmErr) throw new Error("Gagal memuat data Method.");
-  const byMethod = new Map<string, Array<{ id: string; media_type: string; storage_provider: string; storage_path: string; mime_type: string; size_bytes: number; caption: string; display_order: number; url: string | null }>>();
-  for (const m of mediaRows ?? []) {
-    const url = await signMethodMediaUrl(m.storage_provider, m.storage_path, 600);
-    const list = byMethod.get(m.method_id) ?? [];
-    list.push({
-      id: m.id,
-      media_type: m.media_type,
-      storage_provider: m.storage_provider,
-      storage_path: m.storage_path,
-      mime_type: m.mime_type,
-      size_bytes: Number(m.size_bytes ?? 0),
-      caption: m.caption ?? "",
-      display_order: m.display_order ?? 0,
-      url,
-    });
-    byMethod.set(m.method_id, list);
-  }
+  const { decodeMethodLink } = await import("./method-link");
+  const { data: rows, error: mErr } = await db
+    .from("methods")
+    .select("*")
+    .order("display_order")
+    .order("created_at", { ascending: false });
+  if (mErr) throw new Error("Gagal memuat data Method.");
   return {
-    r2_configured: r2Config().configured,
-    methods: (rows ?? []).map((r) => ({ ...r, media: byMethod.get(r.id) ?? [] })),
+    r2_configured: false,
+    methods: (rows ?? []).map((r) => {
+      const decoded = decodeMethodLink(r.description);
+      return {
+        ...r,
+        link_url: decoded.link_url,
+        description: decoded.description,
+        media: [],
+      };
+    }),
   };
 });
 
@@ -841,6 +833,16 @@ export const saveMethod = createServerFn({ method: "POST" })
       .object({
         id: uuid.optional(),
         title: z.string().trim().min(1, "Judul wajib diisi.").max(120),
+        link_url: z
+          .string()
+          .trim()
+          .refine((v) => {
+            try {
+              return new URL(v).protocol === "https:";
+            } catch {
+              return false;
+            }
+          }, "Link Method wajib diawali https://"),
         description: z.string().max(10_000).default(""),
         is_active: z.boolean().default(true),
         display_order: z.number().int().min(0).max(9999).default(0),
@@ -849,15 +851,23 @@ export const saveMethod = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const a = await requireAdmin(context);
-    const { id, ...fields } = data;
+    const { encodeMethodLink } = await import("./method-link");
+    const { clearCached } = await import("./shared-cache.server");
+    const { id, link_url, description, ...rest } = data;
+    const fields = {
+      ...rest,
+      description: encodeMethodLink(link_url, description),
+    };
     if (id) {
       const { error } = await a.db.from("methods").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
       if (error) throw new Error("Gagal menyimpan perubahan Method.");
+      clearCached("methods_raw");
       await audit(a, "update_method", "method", id, { title: fields.title });
       return { id };
     }
     const { data: row, error } = await a.db.from("methods").insert(fields).select("id").single();
     if (error || !row) throw new Error("Gagal membuat Method baru.");
+    clearCached("methods_raw");
     await audit(a, "create_method", "method", row.id, { title: fields.title });
     return { id: row.id };
   });
@@ -934,6 +944,8 @@ export const deleteMethod = createServerFn({ method: "POST" })
     }
     const { error: dErr } = await a.db.from("methods").delete().eq("id", data.id);
     if (dErr) throw new Error("Gagal menghapus Method.");
+    const { clearCached } = await import("./shared-cache.server");
+    clearCached("methods_raw");
     await audit(a, "delete_method", "method", data.id);
     return { ok: true };
   });

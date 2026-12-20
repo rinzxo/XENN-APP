@@ -200,6 +200,7 @@ export type MethodMediaItem = {
 export type MethodItem = {
   id: string;
   title: string;
+  link_url?: string;
   description: string;
   media: MethodMediaItem[];
 };

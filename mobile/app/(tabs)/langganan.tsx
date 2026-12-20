@@ -64,7 +64,7 @@ export default function LanggananScreen() {
     try {
       const res = await api.claimTrial(token);
       await refresh();
-      showNotice('Trial Aktif', `Trial ${res.days} hari berhasil diklaim!`);
+      showNotice('Free User Aktif', `Akses Free User ${res.days} hari berhasil diaktifkan!`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
         showNotice('Verifikasi Email Diperlukan', e.message, {
@@ -73,7 +73,7 @@ export default function LanggananScreen() {
           onAction: () => router.navigate('/(tabs)/profile' as never),
         });
       } else {
-        showNotice('Gagal', e instanceof Error ? e.message : 'Trial tidak tersedia.', { tone: 'error' });
+        showNotice('Gagal', e instanceof Error ? e.message : 'Akses Free User tidak tersedia.', { tone: 'error' });
       }
     } finally {
       setBusyId(null);
@@ -117,15 +117,15 @@ export default function LanggananScreen() {
   const statusPill = isActive
     ? (reseller?.plan || 'AKTIF').toUpperCase()
     : reseller?.trial
-      ? 'TRIAL'
+      ? 'FREE USER'
       : 'FREE';
   const statusText = isActive
     ? reseller?.expires_at
       ? `Langganan aktif sampai ${formatShortDate(reseller.expires_at, lang)}.`
       : 'Langganan aktif (Lifetime).'
     : reseller?.trial
-      ? `Trial aktif (${reseller.trial.remaining}/${reseller.trial.limit} sisa Alight Motion hari ini).`
-      : 'Kamu belum berlangganan. Klaim trial atau pilih paket di bawah.';
+      ? `Free User aktif (${reseller.trial.remaining}/${reseller.trial.limit} sisa Alight Motion hari ini).`
+      : 'Kamu belum berlangganan. Aktifkan Free User atau pilih paket di bawah.';
 
   const trialClaimDisabled = isActive || Boolean(reseller?.trial_claimed) || !trialOffer;
   const availableGiftCount = giftPasses.filter((p) => p.status === 'available').length;
@@ -139,7 +139,7 @@ export default function LanggananScreen() {
       {/* Title Block */}
       <View>
         <Text style={styles.pageTitle}>LANGGANAN</Text>
-        <Text style={styles.pageSub}>Pilih trial gratis atau langganan resmi Xensyisme.</Text>
+        <Text style={styles.pageSub}>Pilih Free User gratis atau langganan resmi Xensyisme.</Text>
       </View>
 
       {/* Transparent Status Kamu row */}
@@ -160,7 +160,7 @@ export default function LanggananScreen() {
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.cardHeading}>Gift Langganan 7 Hari</Text>
               <Text style={styles.statusDesc}>
-                Bagikan link akses 7 hari gratis ke 3 teman (khusus paket 1 Tahun / Lifetime).
+                Bagikan link Full Akses 7 hari gratis ke 3 teman (khusus paket 1 Tahun / Lifetime).
               </Text>
             </View>
             <View style={[styles.pillMuted, { backgroundColor: c.primaryBg }]}>
@@ -262,10 +262,10 @@ export default function LanggananScreen() {
         </View>
       ) : null}
 
-      {/* Card: Keuntungan Trial */}
+      {/* Card: Keuntungan Free User */}
       <View style={styles.sectionCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.cardHeading}>Keuntungan Trial</Text>
+          <Text style={styles.cardHeading}>Keuntungan Free User</Text>
           <View style={styles.pillMuted}>
             <Text style={styles.pillMutedText}>
               {trialOffer ? `${trialOffer.days} HARI GRATIS` : 'GRATIS'}
@@ -293,10 +293,10 @@ export default function LanggananScreen() {
           ) : (
             <Text style={styles.trialBtnText}>
               {reseller?.trial_claimed
-                ? 'Trial Sudah Pernah Diklaim'
+                ? 'Free User Sudah Pernah Diklaim'
                 : trialOffer
-                  ? `Claim Trial ${trialOffer.days} Hari`
-                  : 'Klaim Trial Gratis'}
+                  ? `Aktifkan Free User ${trialOffer.days} Hari`
+                  : 'Aktifkan Free User'}
             </Text>
           )}
         </Pressable>
@@ -361,7 +361,7 @@ export default function LanggananScreen() {
                     <CheckRow ok text={nfLabel} />
                     <CheckRow
                       ok={caps.methods}
-                      text={caps.methods ? 'Include Method (Foto & Video)' : 'Tanpa Method Eksklusif'}
+                      text={caps.methods ? 'Include Method Eksklusif (Link)' : 'Tanpa Method Eksklusif'}
                     />
                     {caps.gift_passes ? (
                       <CheckRow ok text={`Bonus ${caps.gift_passes} Link Gift Langganan 7 Hari`} />

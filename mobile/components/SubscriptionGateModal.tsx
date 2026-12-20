@@ -53,7 +53,7 @@ export function SubscriptionGateModal() {
     resellerStatus === 'expired' || resellerStatus === 'revoked'
       ? 'Masa langganan kamu habis. Silahkan berlangganan lagi untuk membuka semua fitur.'
       : hasTrial
-        ? 'Akun trial tidak bisa membuka fitur ini. Fitur hanya untuk langganan resmi.'
+        ? 'Akun Free User tidak bisa membuka fitur ini. Fitur hanya untuk langganan resmi atau Gift Full Akses.'
         : 'Fitur ini hanya untuk langganan resmi. Mulai berlangganan sekarang untuk membuka semua fitur.';
 
   const showTrialBtn = !payload.hideTrial && !hasTrial && !trialClaimed;
@@ -74,13 +74,13 @@ export function SubscriptionGateModal() {
       const res = await api.claimTrial(token);
       await refresh();
       closeSubscriptionGate();
-      showNotice('Trial Aktif', `Trial ${res.days} hari berhasil diklaim!`);
+      showNotice('Free User Aktif', `Akses Free User ${res.days} hari berhasil diaktifkan!`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
         closeSubscriptionGate();
         showNotice(
           'Verifikasi Email Diperlukan',
-          'Verifikasi email kamu di menu Profil terlebih dahulu sebelum klaim trial gratis.',
+          'Verifikasi email kamu di menu Profil terlebih dahulu sebelum klaim Free User gratis.',
           {
             tone: 'error',
             actionLabel: 'Ke Profil',
@@ -132,7 +132,7 @@ export function SubscriptionGateModal() {
                   {claiming ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.secondaryTxt}>Coba Trial Gratis</Text>
+                    <Text style={styles.secondaryTxt}>Aktifkan Free User Gratis</Text>
                   )}
                 </Pressable>
               ) : null}

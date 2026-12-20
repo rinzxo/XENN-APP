@@ -15,6 +15,7 @@ import { accountsTxt, MINIMUM_TOTAL } from "./purchase-rules";
 import { checkOrderWithProvider, syncPendingOrders } from "./orders.server";
 import { publicSupportContacts } from './support-rules';
 import { currentPaidMembership, effectivePlanPrice, membershipCapabilities, nfQuotaExceededMessage, planCapabilities, TRIAL_DAILY_LIMIT } from "./reseller-rules";
+import { decodeMethodLink } from "./method-link";
 import { featureClosed, maintenanceMessage } from "./feature-rules";
 import { allowMemoryRateLimit, cached } from "./shared-cache.server";
 
@@ -153,7 +154,7 @@ async function resellerStatus(customerId: string) {
   let nf_quota = null;
   if (active && caps.auto_create) {
     const { getNfQuotaState } = await import("./reseller-api.server");
-    nf_quota = await getNfQuotaState(customerId, m?.duration_days ?? null).catch(() => null);
+    nf_quota = await getNfQuotaState(customerId, m?.duration_days ?? null, m?.source ?? null).catch(() => null);
   }
   return {
     active,
@@ -963,7 +964,15 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       return json({
         ok: true,
         watermark: me.id.slice(0, 8).toUpperCase(),
-        methods: rows.map((r) => ({ ...r, media: byMethod.get(r.id) ?? [] })),
+        methods: rows.map((r) => {
+          const decoded = decodeMethodLink(r.description);
+          return {
+            ...r,
+            link_url: decoded.link_url,
+            description: decoded.description,
+            media: byMethod.get(r.id) ?? [],
+          };
+        }),
       });
     }
 

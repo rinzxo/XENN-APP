@@ -27,7 +27,7 @@ export async function membershipState(customerId: string, feature?: Feature, cap
   }
   const { data } = await supabaseAdmin
     .from("reseller_memberships")
-    .select("status, expires_at, duration_days")
+    .select("status, expires_at, duration_days, source")
     .eq("customer_id", customerId)
     .neq("source", "trial")
     .order("created_at", { ascending: false });
@@ -46,14 +46,18 @@ function todayWibDate(): string {
   return wib.toISOString().slice(0, 10);
 }
 
-export async function getNfQuotaState(customerId: string, durationDays?: number | null): Promise<NfQuotaState> {
+export async function getNfQuotaState(
+  customerId: string,
+  durationDays?: number | null,
+  source?: string | null,
+): Promise<NfQuotaState> {
   let limit: number | null;
   if (durationDays !== undefined) {
-    limit = planCapabilities(durationDays).nf_daily_limit;
+    limit = planCapabilities(durationDays, source).nf_daily_limit;
   } else {
     const { data } = await supabaseAdmin
       .from("reseller_memberships")
-      .select("status, expires_at, duration_days")
+      .select("status, expires_at, duration_days, source")
       .eq("customer_id", customerId)
       .neq("source", "trial")
       .order("created_at", { ascending: false });
@@ -78,7 +82,7 @@ export async function getNfQuotaState(customerId: string, durationDays?: number 
 export async function reserveNfQuota(customerId: string): Promise<{ ok: boolean } & NfQuotaState> {
   const { data } = await supabaseAdmin
     .from("reseller_memberships")
-    .select("status, expires_at, duration_days")
+    .select("status, expires_at, duration_days, source")
     .eq("customer_id", customerId)
     .neq("source", "trial")
     .order("created_at", { ascending: false });
