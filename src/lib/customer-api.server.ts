@@ -256,7 +256,10 @@ export async function handleCustomerAction(action: string, request: Request): Pr
     if (action === "push_register") {
       const token = typeof body["token"] === "string" ? body["token"].trim() : "";
       if (token.length < 20 || token.length > 4096) return fail("Token notifikasi tidak valid.", 400);
-      await supabaseAdmin.from("push_tokens").upsert({ token }, { onConflict: "token" });
+      const me = await getCustomer(request).catch(() => null);
+      await supabaseAdmin
+        .from("push_tokens")
+        .upsert(me ? { token, customer_id: me.id } : { token }, { onConflict: "token" });
       return json({ ok: true });
     }
 

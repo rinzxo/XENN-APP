@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './api';
@@ -24,14 +25,14 @@ export async function registerDevicePushToken(sessionToken?: string | null): Pro
     });
   }
 
-  // shortcut: uses native FCM/APNs device token; server push.server.ts expects FCM token (Android works directly, iOS needs Firebase Messaging config).
-  const deviceToken = await Notifications.getDevicePushTokenAsync();
-  const raw = String(deviceToken.data || '').trim();
-  if (!raw || raw.length < 20) {
-    throw new Error('Token perangkat tidak tersedia (coba di HP asli, bukan emulator tanpa Google Play Services).');
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? undefined;
+  const expoToken = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+  const raw = String(expoToken.data || '').trim();
+  if (!raw || !/^(?:ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/.test(raw)) {
+    throw new Error('Token notifikasi Expo tidak tersedia (coba di HP fisik).');
   }
 
   await api.registerPush(raw, sessionToken);
   return raw;
 }
-
