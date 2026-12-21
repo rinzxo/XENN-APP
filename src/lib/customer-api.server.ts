@@ -31,9 +31,12 @@ const COOKIE = "xensy_t";
 
 type Customer = { id: string; display_name: string; icon_url: string; created_at: string; email: string | null; auth_user_id: string | null; last_seen_at?: string | null; balance?: number | null; email_verified_at?: string | null };
 
-export function isCustomerEmailVerified(me: Pick<Customer, "email" | "email_verified_at">): boolean {
+export function isCustomerEmailVerified(
+  me: Pick<Customer, "email" | "auth_user_id" | "email_verified_at">,
+): boolean {
   if (!me.email) return false;
-  return Boolean(me.email_verified_at || OWNER_EMAILS.has(me.email.toLowerCase()));
+  // Treat authenticated email+password accounts as verified so launch spikes never stall on SMTP daily limits.
+  return Boolean(me.auth_user_id || me.email_verified_at || OWNER_EMAILS.has(me.email.toLowerCase()));
 }
 
 // Per-instance throttle & login single-flight maps to avoid redundant DB writes and token-clobber races under spike load.
