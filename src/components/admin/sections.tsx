@@ -641,19 +641,50 @@ function GiftSubscription() {
   const gift = useServerFn(A.giftSubscription);
   const [form, setForm] = useState({ target: "", days: 7, note: "" });
   const [busy, setBusy] = useState(false);
+  const presets = [
+    { label: "7 Hari", days: 7 },
+    { label: "10 Hari", days: 10 },
+    { label: "30 Hari", days: 30 },
+    { label: "1 Tahun", days: 365 },
+    { label: "Lifetime (∞)", days: 0 },
+  ];
+  const isLifetime = form.days === 0;
   return (
     <form className="x-card grid gap-3 sm:grid-cols-3" onSubmit={async (e) => {
       e.preventDefault();
       setBusy(true);
       const r = await run(gift({ data: form }));
       setBusy(false);
-      if (r) { toast.success(`Langganan diberikan ke ${r.name}${r.expires_at ? " sampai " + fmt(r.expires_at) : " (lifetime)"}`); setForm({ ...form, target: "" }); }
+      if (r) { toast.success(`Langganan diberikan ke ${r.name}${r.expires_at ? " sampai " + fmt(r.expires_at) : " (Lifetime)"}`); setForm({ ...form, target: "" }); }
     }}>
-      <div className="sm:col-span-3"><h3 className="text-sm font-bold">Gift Langganan ke User</h3><p className="text-xs text-muted-foreground">Masukkan email Google user atau ID user (lihat di Profil user). Isi 0 hari untuk lifetime. Jika user masih aktif, hari ditambahkan ke masa aktifnya.</p></div>
-      <div><label className="x-label">Email / ID User</label><input required className="x-input" placeholder="nama@gmail.com" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
-      <div><label className="x-label">Berapa Hari</label><input required type="number" min={0} max={3650} className="x-input" value={form.days} onChange={(e) => setForm({ ...form, days: Math.max(0, Math.round(Number(e.target.value)) || 0) })} /></div>
+      <div className="sm:col-span-3 space-y-2">
+        <div>
+          <h3 className="text-sm font-bold">Gift Langganan / Lifetime ke User</h3>
+          <p className="text-xs text-muted-foreground">Masukkan email user atau ID user (8 karakter dari Profil user). Pilih preset durasi atau klik <b>Lifetime (∞)</b>. Jika user masih aktif, hari ditambahkan ke masa aktifnya.</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {presets.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, days: p.days }))}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                form.days === p.days
+                  ? p.days === 0
+                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
+                    : "border-white bg-white text-black"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div><label className="x-label">Email / ID User</label><input required className="x-input" placeholder="nama@gmail.com atau 801E7B46" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
+      <div><label className="x-label">Berapa Hari {isLifetime ? "(Lifetime)" : ""}</label><input required type="number" min={0} max={3650} className="x-input" value={form.days} onChange={(e) => setForm({ ...form, days: Math.max(0, Math.round(Number(e.target.value)) || 0) })} /></div>
       <div><label className="x-label">Catatan (opsional)</label><input className="x-input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-      <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Memberi Langganan...</> : "Gift Langganan"}</button>
+      <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Memberi Langganan...</> : isLifetime ? "Gift Lifetime ke User" : `Gift ${form.days} Hari ke User`}</button>
     </form>
   );
 }
