@@ -647,18 +647,6 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       let amount: number;
 
       if (p.data.type === "product") {
-        const { membershipState } = await import("./reseller-api.server");
-        const gate = await membershipState(me.id);
-        if (!gate.allowed) {
-          return json(
-            {
-              ok: false,
-              error: gate.code,
-              message: "Akun Free User tidak bisa membeli produk katalog (termasuk Alight Motion). Mulai berlangganan untuk membeli semua aplikasi.",
-            },
-            403,
-          );
-        }
         const { data, error } = await supabaseAdmin.rpc("create_bulk_product_order", {
           _customer: me.id,
           _product: p.data.id,
@@ -669,10 +657,10 @@ export async function handleCustomerAction(action: string, request: Request): Pr
         if (error) {
           const m = String(error.message);
           if (m.includes("NOT_RESELLER")) return json({ ok: false, error: "NOT_RESELLER" }, 403);
-          if (m.includes("TRIAL_PRODUCT_ONLY")) return json({ ok: false, error: "TRIAL_PRODUCT_ONLY", message: "User trial hanya bisa membeli Alight Motion. Berlangganan untuk membeli semua aplikasi." }, 403);
+          if (m.includes("TRIAL_PRODUCT_ONLY")) return json({ ok: false, error: "TRIAL_PRODUCT_ONLY", message: "Free User hanya bisa membeli Alight Motion. Berlangganan untuk membeli semua aplikasi." }, 403);
           if (m.includes("TRIAL_LIMIT")) {
             const left = Number(m.match(/TRIAL_LIMIT:(\d+)/)?.[1] ?? 0);
-            return json({ ok: false, error: "TRIAL_LIMIT", remaining: left, message: left > 0 ? `Sisa limit trial hari ini ${left} akun.` : "Limit trial 10 akun hari ini sudah habis. Reset besok, atau berlangganan sekarang tanpa limit." }, 403);
+            return json({ ok: false, error: "TRIAL_LIMIT", remaining: left, message: left > 0 ? `Sisa limit Free User hari ini ${left} akun Alight Motion.` : "Limit Free User 10 akun Alight Motion hari ini sudah habis. Reset jam 00.00 WIB, atau berlangganan sekarang tanpa limit." }, 403);
           }
           if (m.includes("OUT_OF_STOCK")) return fail("Stok aplikasi sedang habis.");
           if (m.includes("MINIMUM_TOTAL")) {

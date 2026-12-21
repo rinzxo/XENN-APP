@@ -275,9 +275,10 @@ export default function LanggananScreen() {
 
         <View style={styles.checklist}>
           <CheckRow ok text="Gratis daftar akun tanpa biaya langganan" />
+          <CheckRow ok text="Beli produk Alight Motion maksimal 10 akun/hari (reset 00.00 WIB)" />
           <CheckRow ok text="Akses Top Up Pulsa, Kuota, Top Up Game, PPOB & Jaspay" />
           <CheckRow ok text="Ikut program Referral & tarik komisi saldo" />
-          <CheckRow ok={false} text="Katalog Aplikasi Premium terkunci (khusus langganan resmi)" />
+          <CheckRow ok={false} text="Aplikasi lain di katalog terkunci (khusus langganan resmi)" />
           <CheckRow ok={false} text="Tools, Auto Create, Method, Developer & API Key terkunci" />
         </View>
 

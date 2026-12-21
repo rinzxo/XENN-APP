@@ -177,7 +177,8 @@ export default function HomeScreen() {
       router.push('/auth');
       return;
     }
-    if (!customer.reseller.active && !customer.reseller.trial) {
+    const isFreeAllowedProduct = /alight\s*motion/i.test(item.name);
+    if (!customer.reseller.active && !customer.reseller.trial && !isFreeAllowedProduct) {
       openSubscriptionGate();
       return;
     }
@@ -209,10 +210,10 @@ export default function HomeScreen() {
         openSubscriptionGate(
           e.code === 'TRIAL_LIMIT'
             ? {
-              title: 'Limit Trial Habis',
+              title: 'Limit Free User Habis',
               message:
                 e.message ||
-                'Limit trial hari ini sudah habis. Berlangganan sekarang untuk membeli tanpa limit.',
+                'Limit Free User 10 akun Alight Motion hari ini sudah habis. Berlangganan sekarang untuk membeli tanpa limit.',
               hideTrial: true,
             }
             : {},
