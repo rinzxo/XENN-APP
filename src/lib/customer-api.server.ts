@@ -647,6 +647,18 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       let amount: number;
 
       if (p.data.type === "product") {
+        const { membershipState } = await import("./reseller-api.server");
+        const gate = await membershipState(me.id);
+        if (!gate.allowed) {
+          return json(
+            {
+              ok: false,
+              error: gate.code,
+              message: "Akun Free User tidak bisa membeli produk katalog (termasuk Alight Motion). Mulai berlangganan untuk membeli semua aplikasi.",
+            },
+            403,
+          );
+        }
         const { data, error } = await supabaseAdmin.rpc("create_bulk_product_order", {
           _customer: me.id,
           _product: p.data.id,

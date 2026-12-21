@@ -124,8 +124,8 @@ export default function LanggananScreen() {
       ? `Langganan aktif sampai ${formatShortDate(reseller.expires_at, lang)}.`
       : 'Langganan aktif (Lifetime).'
     : reseller?.trial
-      ? `Free User aktif (${reseller.trial.remaining}/${reseller.trial.limit} sisa Alight Motion hari ini).`
-      : 'Kamu belum berlangganan. Aktifkan Free User atau pilih paket di bawah.';
+      ? 'Free User aktif. Upgrade ke langganan resmi untuk membeli aplikasi katalog dan membuka Tools.'
+      : 'Kamu sedang memakai akun Free User. Pilih paket di bawah untuk membuka semua fitur.';
 
   const trialClaimDisabled = isActive || Boolean(reseller?.trial_claimed) || !trialOffer;
   const availableGiftCount = giftPasses.filter((p) => p.status === 'available').length;
@@ -274,9 +274,9 @@ export default function LanggananScreen() {
         </View>
 
         <View style={styles.checklist}>
-          <CheckRow ok text="Gratis tanpa bayar, sekali klaim per akun" />
-          <CheckRow ok text="Beli Alight Motion maksimal 10 akun per hari (reset 00.00 WIB)" />
-          <CheckRow ok={false} text="Aplikasi lain di katalog terkunci" />
+          <CheckRow ok text="Gratis tanpa bayar, cukup daftar akun email" />
+          <CheckRow ok text="Akses Top Up Pulsa, Kuota, Game, PPOB & Jaspay" />
+          <CheckRow ok={false} text="Tidak bisa membeli produk katalog (termasuk Alight Motion)" />
           <CheckRow ok={false} text="Tools, Panduan, Developer & API Key terkunci" />
         </View>
 
