@@ -124,8 +124,8 @@ export default function LanggananScreen() {
       ? `Langganan aktif sampai ${formatShortDate(reseller.expires_at, lang)}.`
       : 'Langganan aktif (Lifetime).'
     : reseller?.trial
-      ? 'Free User aktif. Upgrade ke langganan resmi untuk membeli aplikasi katalog dan membuka Tools.'
-      : 'Kamu sedang memakai akun Free User. Pilih paket di bawah untuk membuka semua fitur.';
+      ? `Free User aktif (${reseller.trial.remaining}/${reseller.trial.limit} sisa Alight Motion hari ini).`
+      : 'Kamu belum berlangganan. Aktifkan Free User atau pilih paket di bawah.';
 
   const trialClaimDisabled = isActive || Boolean(reseller?.trial_claimed) || !trialOffer;
   const availableGiftCount = giftPasses.filter((p) => p.status === 'available').length;
@@ -274,32 +274,33 @@ export default function LanggananScreen() {
         </View>
 
         <View style={styles.checklist}>
-          <CheckRow ok text="Gratis tanpa bayar, cukup daftar akun email" />
-          <CheckRow ok text="Akses Top Up Pulsa, Kuota, Game, PPOB & Jaspay" />
-          <CheckRow ok={false} text="Tidak bisa membeli produk katalog (termasuk Alight Motion)" />
-          <CheckRow ok={false} text="Tools, Panduan, Developer & API Key terkunci" />
+          <CheckRow ok text="Gratis daftar akun tanpa biaya langganan" />
+          <CheckRow ok text="Akses Top Up Pulsa, Kuota, Top Up Game, PPOB & Jaspay" />
+          <CheckRow ok text="Ikut program Referral & tarik komisi saldo" />
+          <CheckRow ok={false} text="Katalog Aplikasi Premium terkunci (khusus langganan resmi)" />
+          <CheckRow ok={false} text="Tools, Auto Create, Method, Developer & API Key terkunci" />
         </View>
 
-        <Pressable
-          disabled={trialClaimDisabled || busyId !== null}
-          onPress={() => void handleClaimTrial()}
-          style={({ pressed }) => [
-            styles.trialBtn,
-            trialClaimDisabled && { opacity: 0.45 },
-            pressed && !trialClaimDisabled && { opacity: 0.85 },
-          ]}>
-          {busyId === 'trial' ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <Text style={styles.trialBtnText}>
-              {reseller?.trial_claimed
-                ? 'Free User Sudah Pernah Diklaim'
-                : trialOffer
-                  ? `Aktifkan Free User ${trialOffer.days} Hari`
-                  : 'Aktifkan Free User'}
-            </Text>
-          )}
-        </Pressable>
+        {trialOffer ? (
+          <Pressable
+            disabled={trialClaimDisabled || busyId !== null}
+            onPress={() => void handleClaimTrial()}
+            style={({ pressed }) => [
+              styles.trialBtn,
+              trialClaimDisabled && { opacity: 0.45 },
+              pressed && !trialClaimDisabled && { opacity: 0.85 },
+            ]}>
+            {busyId === 'trial' ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <Text style={styles.trialBtnText}>
+                {reseller?.trial_claimed
+                  ? 'Free User Sudah Pernah Diklaim'
+                  : `Aktifkan Free User ${trialOffer.days} Hari`}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Card: Keuntungan Langganan */}
