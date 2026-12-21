@@ -43,6 +43,7 @@ import { Route as ApiPublicPlayBillingRouteImport } from './routes/api/public/pl
 import { Route as ApiPublicPlayRtdnRouteImport } from './routes/api/public/play-rtdn'
 import { Route as ApiPublicPpobRouteImport } from './routes/api/public/ppob'
 import { Route as ApiPublicReferralRouteImport } from './routes/api/public/referral'
+import { Route as ApiPublicRinzFinanceRouteImport } from './routes/api/public/rinz-finance'
 import { Route as ApiPublicSuntikXenRouteImport } from './routes/api/public/suntik-xen'
 import { Route as ApiPublicSupportChatRouteImport } from './routes/api/public/support-chat'
 import { Route as ApiPublicTempMailRouteImport } from './routes/api/public/temp-mail'
@@ -223,6 +224,11 @@ const ApiPublicReferralRoute = ApiPublicReferralRouteImport.update({
   path: '/api/public/referral',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRinzFinanceRoute = ApiPublicRinzFinanceRouteImport.update({
+  id: '/api/public/rinz-finance',
+  path: '/api/public/rinz-finance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSuntikXenRoute = ApiPublicSuntikXenRouteImport.update({
   id: '/api/public/suntik-xen',
   path: '/api/public/suntik-xen',
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/ppob': typeof ApiPublicPpobRoute
   '/api/public/referral': typeof ApiPublicReferralRoute
+  '/api/public/rinz-finance': typeof ApiPublicRinzFinanceRoute
   '/api/public/suntik-xen': typeof ApiPublicSuntikXenRoute
   '/api/public/support-chat': typeof ApiPublicSupportChatRoute
   '/api/public/temp-mail': typeof ApiPublicTempMailRoute
@@ -348,6 +355,7 @@ export interface FileRoutesByTo {
   '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/ppob': typeof ApiPublicPpobRoute
   '/api/public/referral': typeof ApiPublicReferralRoute
+  '/api/public/rinz-finance': typeof ApiPublicRinzFinanceRoute
   '/api/public/suntik-xen': typeof ApiPublicSuntikXenRoute
   '/api/public/support-chat': typeof ApiPublicSupportChatRoute
   '/api/public/temp-mail': typeof ApiPublicTempMailRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/ppob': typeof ApiPublicPpobRoute
   '/api/public/referral': typeof ApiPublicReferralRoute
+  '/api/public/rinz-finance': typeof ApiPublicRinzFinanceRoute
   '/api/public/suntik-xen': typeof ApiPublicSuntikXenRoute
   '/api/public/support-chat': typeof ApiPublicSupportChatRoute
   '/api/public/temp-mail': typeof ApiPublicTempMailRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/api/public/play-rtdn'
     | '/api/public/ppob'
     | '/api/public/referral'
+    | '/api/public/rinz-finance'
     | '/api/public/suntik-xen'
     | '/api/public/support-chat'
     | '/api/public/temp-mail'
@@ -485,6 +495,7 @@ export interface FileRouteTypes {
     | '/api/public/play-rtdn'
     | '/api/public/ppob'
     | '/api/public/referral'
+    | '/api/public/rinz-finance'
     | '/api/public/suntik-xen'
     | '/api/public/support-chat'
     | '/api/public/temp-mail'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/public/play-rtdn'
     | '/api/public/ppob'
     | '/api/public/referral'
+    | '/api/public/rinz-finance'
     | '/api/public/suntik-xen'
     | '/api/public/support-chat'
     | '/api/public/temp-mail'
@@ -574,6 +586,7 @@ export interface RootRouteChildren {
   ApiPublicPlayRtdnRoute: typeof ApiPublicPlayRtdnRoute
   ApiPublicPpobRoute: typeof ApiPublicPpobRoute
   ApiPublicReferralRoute: typeof ApiPublicReferralRoute
+  ApiPublicRinzFinanceRoute: typeof ApiPublicRinzFinanceRoute
   ApiPublicSuntikXenRoute: typeof ApiPublicSuntikXenRoute
   ApiPublicSupportChatRoute: typeof ApiPublicSupportChatRoute
   ApiPublicTempMailRoute: typeof ApiPublicTempMailRoute
@@ -825,6 +838,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicReferralRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/rinz-finance': {
+      id: '/api/public/rinz-finance'
+      path: '/api/public/rinz-finance'
+      fullPath: '/api/public/rinz-finance'
+      preLoaderRoute: typeof ApiPublicRinzFinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/suntik-xen': {
       id: '/api/public/suntik-xen'
       path: '/api/public/suntik-xen'
@@ -937,6 +957,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPlayRtdnRoute: ApiPublicPlayRtdnRoute,
   ApiPublicPpobRoute: ApiPublicPpobRoute,
   ApiPublicReferralRoute: ApiPublicReferralRoute,
+  ApiPublicRinzFinanceRoute: ApiPublicRinzFinanceRoute,
   ApiPublicSuntikXenRoute: ApiPublicSuntikXenRoute,
   ApiPublicSupportChatRoute: ApiPublicSupportChatRoute,
   ApiPublicTempMailRoute: ApiPublicTempMailRoute,
