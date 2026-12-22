@@ -45,6 +45,7 @@ export const Route = createFileRoute('/api/public/rinz-finance')({
         const nowWib = new Date(Date.now() + 7 * 3600 * 1000);
         const todayStr = nowWib.toISOString().slice(0, 10);
         const thisMonthStr = todayStr.slice(0, 7);
+        const thisYearStr = todayStr.slice(0, 4);
 
         const emptyBucket = () => ({
           tx_count: 0,
@@ -55,6 +56,7 @@ export const Route = createFileRoute('/api/public/rinz-finance')({
 
         const buckets = {
           all_time: emptyBucket(),
+          this_year: emptyBucket(),
           this_month: emptyBucket(),
           today: emptyBucket(),
         };
@@ -73,8 +75,10 @@ export const Route = createFileRoute('/api/public/rinz-finance')({
           const ts = o.paid_at || o.created_at;
           const wibDay = toWibDate(ts);
           const wibMonth = wibDay.slice(0, 7);
+          const wibYear = wibDay.slice(0, 4);
 
           addOrder(buckets.all_time, gross);
+          if (wibYear === thisYearStr) addOrder(buckets.this_year, gross);
           if (wibMonth === thisMonthStr) addOrder(buckets.this_month, gross);
           if (wibDay === todayStr) addOrder(buckets.today, gross);
         }
