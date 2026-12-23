@@ -4,9 +4,9 @@
  * Usage: node scripts/publish-ota.mjs [android|ios]
  */
 import crypto from "node:crypto";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import fs from "node:fs";
-import https from "node:https";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -168,54 +168,66 @@ function presignPut(key, contentType, contentLength) {
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
-function putHttpsIPv4(urlStr, buf, contentType) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(urlStr);
-    const req = https.request(
-      {
-        hostname: u.hostname,
-        port: 443,
-        path: `${u.pathname}${u.search}`,
-        method: "PUT",
-        family: 4,
-        timeout: 60_000,
-        headers: {
-          "content-type": contentType,
-          "content-length": String(buf.length),
-        },
-      },
-      (res) => {
-        let body = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => {
-          if (body.length < 400) body += chunk;
-        });
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
-      },
-    );
-    req.on("timeout", () => req.destroy(new Error("PUT timeout 60s")));
-    req.on("error", reject);
-    req.end(buf);
-  });
+function putWithCurl(urlStr, filePath, contentType) {
+  const curlBin = process.platform === "win32" ? "curl.exe" : "curl";
+  const out = execFileSync(
+    curlBin,
+    [
+      "--http1.1",
+      "-4",
+      "-sS",
+      "--retry",
+      "3",
+      "--retry-delay",
+      "2",
+      "--max-time",
+      "120",
+      "-X",
+      "PUT",
+      "-H",
+      `Content-Type: ${contentType}`,
+      "-T",
+      filePath,
+      "-w",
+      "\n%{http_code}",
+      urlStr,
+    ],
+    { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 },
+  );
+  const lines = out.trim().split(/\r?\n/);
+  const status = Number(lines[lines.length - 1] || 0);
+  const body = lines.slice(0, -1).join("\n");
+  return { status, body };
 }
 
-async function uploadToR2(key, buf, contentType) {
-  let lastErr;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      const url = presignPut(key, contentType, buf.length);
-      const res = await putHttpsIPv4(url, buf, contentType);
-      if (res.status >= 200 && res.status < 300) return;
-      lastErr = new Error(`Upload gagal (${res.status}) untuk ${key}: ${res.body.slice(0, 200)}`);
-      if (res.status >= 400 && res.status < 500 && res.status !== 429) throw lastErr;
-    } catch (err) {
-      lastErr = err;
-    }
-    if (attempt < 4) {
-      await new Promise((r) => setTimeout(r, 1500 * attempt));
-    }
+async function uploadToR2(key, buf, contentType, filePath = null) {
+  let tmpPath = null;
+  let targetFile = filePath;
+  if (!targetFile) {
+    tmpPath = path.join(os.tmpdir(), `xensy-ota-${crypto.randomBytes(6).toString("hex")}`);
+    fs.writeFileSync(tmpPath, buf);
+    targetFile = tmpPath;
   }
-  throw lastErr;
+  try {
+    let lastErr;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const url = presignPut(key, contentType, buf.length);
+        const res = putWithCurl(url, targetFile, contentType);
+        if (res.status >= 200 && res.status < 300) return;
+        lastErr = new Error(`Upload gagal (${res.status}) untuk ${key}: ${res.body.slice(0, 200)}`);
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) throw lastErr;
+      } catch (err) {
+        lastErr = err;
+      }
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, 1500 * attempt));
+      }
+    }
+    throw lastErr;
+  } finally {
+    if (tmpPath) fs.rmSync(tmpPath, { force: true });
+  }
 }
 
 const releaseId = crypto.randomUUID();
@@ -225,7 +237,7 @@ const bundleFullPath = path.join(outDir, pMeta.bundle);
 const bundleBuf = fs.readFileSync(bundleFullPath);
 const bundleKey = `${prefix}/${path.basename(pMeta.bundle)}`;
 console.log(`[OTA] Uploading launch bundle (${(bundleBuf.length / 1024 / 1024).toFixed(2)} MB)...`);
-await uploadToR2(bundleKey, bundleBuf, "application/javascript");
+await uploadToR2(bundleKey, bundleBuf, "application/javascript", bundleFullPath);
 
 const launchAsset = {
   hash: sha256Base64Url(bundleBuf),
@@ -246,7 +258,7 @@ for (const a of rawAssets) {
   const contentType = mimeFor(ext);
   const assetKey = md5Hex(buf);
   const r2Key = `${prefix}/assets/${assetKey}${ext}`;
-  await uploadToR2(r2Key, buf, contentType);
+  await uploadToR2(r2Key, buf, contentType, abs);
   assets.push({
     hash: sha256Base64Url(buf),
     key: assetKey,
