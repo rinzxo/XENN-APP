@@ -40,11 +40,21 @@ if (platform !== "android" && platform !== "ios") {
   process.exit(1);
 }
 
+function cleanEnv(val) {
+  let s = String(val || "").trim();
+  while ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
 const cfg = {
-  accountId: (process.env.R2_ACCOUNT_ID || "").trim(),
-  accessKeyId: (process.env.R2_ACCESS_KEY_ID || "").trim(),
-  secretAccessKey: (process.env.R2_SECRET_ACCESS_KEY || "").trim(),
-  bucket: (process.env.R2_BUCKET || "").trim(),
+  accountId: cleanEnv(process.env.R2_ACCOUNT_ID)
+    .replace(/^https?:\/\//i, "")
+    .replace(/\.r2\.cloudflarestorage\.com.*$/i, ""),
+  accessKeyId: cleanEnv(process.env.R2_ACCESS_KEY_ID),
+  secretAccessKey: cleanEnv(process.env.R2_SECRET_ACCESS_KEY),
+  bucket: cleanEnv(process.env.R2_BUCKET),
 };
 if (!cfg.accountId || !cfg.accessKeyId || !cfg.secretAccessKey || !cfg.bucket) {
   console.error("Env R2 belum lengkap! Pastikan R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET ada di .env");
@@ -200,10 +210,22 @@ function putWithCurl(urlStr, filePath, contentType) {
   return { status, body };
 }
 
+async function putWithFetch(urlStr, buf, contentType) {
+  const res = await fetch(urlStr, {
+    method: "PUT",
+    headers: { "content-type": contentType, "content-length": String(buf.length) },
+    body: buf,
+    signal: AbortSignal.timeout(120_000),
+  });
+  const body = res.ok ? "" : await res.text().catch(() => "");
+  return { status: res.status, body };
+}
+
 async function uploadToR2(key, buf, contentType, filePath = null) {
+  const useCurl = process.platform === "win32" && !process.env.CI;
   let tmpPath = null;
   let targetFile = filePath;
-  if (!targetFile) {
+  if (useCurl && !targetFile) {
     tmpPath = path.join(os.tmpdir(), `xensy-ota-${crypto.randomBytes(6).toString("hex")}`);
     fs.writeFileSync(tmpPath, buf);
     targetFile = tmpPath;
@@ -213,7 +235,7 @@ async function uploadToR2(key, buf, contentType, filePath = null) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const url = presignPut(key, contentType, buf.length);
-        const res = putWithCurl(url, targetFile, contentType);
+        const res = useCurl ? putWithCurl(url, targetFile, contentType) : await putWithFetch(url, buf, contentType);
         if (res.status >= 200 && res.status < 300) return;
         lastErr = new Error(`Upload gagal (${res.status}) untuk ${key}: ${res.body.slice(0, 200)}`);
         if (res.status >= 400 && res.status < 500 && res.status !== 429) throw lastErr;
