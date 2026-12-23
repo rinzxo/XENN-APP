@@ -510,11 +510,28 @@ export const giftSubscription = createServerFn({ method: "POST" }).middleware([r
 // ---------- trial access ----------
 export const createTrial = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ duration_days: z.number().int().min(1).max(365), max_claims: z.number().int().min(1).max(100000), note: z.string().max(300).default("") }).parse(d),
+    z
+      .object({
+        duration_days: z.number().int().min(0).max(365).default(0),
+        duration_hours: z.number().int().min(1).max(720).nullable().optional(),
+        max_claims: z.number().int().min(1).max(100000),
+        note: z.string().max(300).default(""),
+      })
+      .refine((v) => (v.duration_hours && v.duration_hours >= 1) || v.duration_days >= 1, {
+        message: "Isi durasi trial minimal 1 jam atau 1 hari.",
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     const a = await requireAdmin(context);
-    const { data: row, error } = await a.db.from("trial_campaigns").insert({ ...data, created_by: a.adminId }).select("id").single();
+    const payload = {
+      duration_days: data.duration_hours ? 0 : Math.max(1, data.duration_days),
+      duration_hours: data.duration_hours ?? null,
+      max_claims: data.max_claims,
+      note: data.note,
+      created_by: a.adminId,
+    };
+    const { data: row, error } = await (a.db as any).from("trial_campaigns").insert(payload).select("id").single();
     if (error || !row) throw new Error("Gagal membuat trial. Coba lagi.");
     await audit(a, "create_trial", "trial_campaign", row.id, data);
     return { id: row.id };

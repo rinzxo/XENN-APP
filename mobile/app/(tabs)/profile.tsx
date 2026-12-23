@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
@@ -41,8 +40,6 @@ import {
   UsersIcon,
 } from '@/components/StoreIcons';
 
-const rinzLogoImg = require('../../assets/images/rinz-group-logo.png');
-
 export default function ProfileScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -63,7 +60,6 @@ export default function ProfileScreen() {
   const [logoutModal, setLogoutModal] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [showInfo, setShowInfo] = useState(false);
-  const [showAbout, setShowAbout] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pushDone, setPushDone] = useState(false);
 
@@ -463,29 +459,6 @@ export default function ProfileScreen() {
           onPress={() => void WebBrowser.openBrowserAsync(`${API_BASE_URL}/privacy`)}
         />
         <MenuRow
-          icon={<PlayRectIcon size={22} color="#8A9395" />}
-          title="Tentang Aplikasi"
-          subtitle={`Versi ${Constants.expoConfig?.version ?? '1.0.0'} · RINZ GROUP`}
-          onPress={() => setShowAbout((v) => !v)}
-        />
-
-        {showAbout ? (
-          <View style={styles.aboutCard}>
-            <InfoLine label="Aplikasi" value="Xensyisme" />
-            <InfoLine label="Versi" value={Constants.expoConfig?.version ?? '1.0.0'} />
-            <View style={styles.aboutDevRow}>
-              <View style={styles.aboutRinzBadge}>
-                <Image source={rinzLogoImg} style={styles.aboutRinzLogo} resizeMode="contain" />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.aboutRinzName}>RINZ GROUP</Text>
-                <Text style={styles.aboutRinzRole}>Developer Aplikasi</Text>
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        <MenuRow
           icon={<LogoutIcon size={22} color="#F87171" />}
           title={t('logout')}
           danger
@@ -494,7 +467,7 @@ export default function ProfileScreen() {
       </View>
 
       {busy ? <ActivityIndicator color="#FFFFFF" style={{ marginTop: 12 }} /> : null}
-      <Text style={styles.footer}>Xensyisme · Developed by RINZ GROUP</Text>
+      <Text style={styles.footer}>Xensyisme v1.2 · Xenobv Dev</Text>
 
       {/* Recovery Code Modal (cross-platform: Web, Android, iOS) */}
       <Modal
@@ -880,48 +853,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  aboutCard: {
-    backgroundColor: '#17181B',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-    marginBottom: 8,
-  },
-  aboutDevRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
-  },
-  aboutRinzBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    padding: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    flexShrink: 0,
-  },
-  aboutRinzLogo: {
-    width: '100%',
-    height: '100%',
-  },
-  aboutRinzName: {
-    color: '#F1F1F2',
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 1.8,
-  },
-  aboutRinzRole: {
-    color: '#8A9395',
-    fontSize: 11.5,
-    marginTop: 2,
   },
 });

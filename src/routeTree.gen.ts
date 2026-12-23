@@ -23,6 +23,7 @@ import { Route as GiftCodeRouteImport } from './routes/gift.$code'
 import { Route as SupportIndexRouteImport } from './routes/support.index'
 import { Route as SupportThreadIdRouteImport } from './routes/support.$threadId'
 import { Route as ToolsAiImageRouteImport } from './routes/tools.ai-image'
+import { Route as ToolsAmXenRouteImport } from './routes/tools.am-xen'
 import { Route as ToolsCookieConvertV2RouteImport } from './routes/tools.cookie-convert-v2'
 import { Route as ToolsEmailquRouteImport } from './routes/tools.emailqu'
 import { Route as ToolsFreeNokosRouteImport } from './routes/tools.free-nokos'
@@ -33,6 +34,7 @@ import { Route as ToolsSuntikXenRouteImport } from './routes/tools.suntik-xen'
 import { Route as ToolsTempMailRouteImport } from './routes/tools.temp-mail'
 import { Route as ApiAdminMethodUploadRouteImport } from './routes/api/admin/method-upload'
 import { Route as ApiPublicAiImageRouteImport } from './routes/api/public/ai-image'
+import { Route as ApiPublicAmXenRouteImport } from './routes/api/public/am-xen'
 import { Route as ApiPublicDramaRouteImport } from './routes/api/public/drama'
 import { Route as ApiPublicEmailquRouteImport } from './routes/api/public/emailqu'
 import { Route as ApiPublicFreeNokosRouteImport } from './routes/api/public/free-nokos'
@@ -50,6 +52,7 @@ import { Route as ApiPublicTempMailRouteImport } from './routes/api/public/temp-
 import { Route as ApiPublicCActionRouteImport } from './routes/api/public/c.$action'
 import { Route as ApiPublicIconIdRouteImport } from './routes/api/public/icon.$id'
 import { Route as ApiPublicMediaSplatRouteImport } from './routes/api/public/media.$'
+import { Route as ApiPublicOtaManifestRouteImport } from './routes/api/public/ota.manifest'
 import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1.$'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -124,6 +127,11 @@ const ToolsAiImageRoute = ToolsAiImageRouteImport.update({
   path: '/tools/ai-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsAmXenRoute = ToolsAmXenRouteImport.update({
+  id: '/tools/am-xen',
+  path: '/tools/am-xen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsCookieConvertV2Route = ToolsCookieConvertV2RouteImport.update({
   id: '/tools/cookie-convert-v2',
   path: '/tools/cookie-convert-v2',
@@ -172,6 +180,11 @@ const ApiAdminMethodUploadRoute = ApiAdminMethodUploadRouteImport.update({
 const ApiPublicAiImageRoute = ApiPublicAiImageRouteImport.update({
   id: '/api/public/ai-image',
   path: '/api/public/ai-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAmXenRoute = ApiPublicAmXenRouteImport.update({
+  id: '/api/public/am-xen',
+  path: '/api/public/am-xen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicDramaRoute = ApiPublicDramaRouteImport.update({
@@ -259,6 +272,11 @@ const ApiPublicMediaSplatRoute = ApiPublicMediaSplatRouteImport.update({
   path: '/api/public/media/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOtaManifestRoute = ApiPublicOtaManifestRouteImport.update({
+  id: '/api/public/ota/manifest',
+  path: '/api/public/ota/manifest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1SplatRoute = ApiPublicV1SplatRouteImport.update({
   id: '/api/public/v1/$',
   path: '/api/public/v1/$',
@@ -289,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/gift/$code': typeof GiftCodeRoute
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
+  '/tools/am-xen': typeof ToolsAmXenRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
   '/tools/emailqu': typeof ToolsEmailquRoute
   '/tools/free-nokos': typeof ToolsFreeNokosRoute
@@ -300,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/support/': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/am-xen': typeof ApiPublicAmXenRoute
   '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
@@ -317,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/api/public/c/$action': typeof ApiPublicCActionRoute
   '/api/public/icon/$id': typeof ApiPublicIconIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
+  '/api/public/ota/manifest': typeof ApiPublicOtaManifestRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -334,6 +355,7 @@ export interface FileRoutesByTo {
   '/gift/$code': typeof GiftCodeRoute
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
+  '/tools/am-xen': typeof ToolsAmXenRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
   '/tools/emailqu': typeof ToolsEmailquRoute
   '/tools/free-nokos': typeof ToolsFreeNokosRoute
@@ -345,6 +367,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/am-xen': typeof ApiPublicAmXenRoute
   '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
@@ -362,6 +385,7 @@ export interface FileRoutesByTo {
   '/api/public/c/$action': typeof ApiPublicCActionRoute
   '/api/public/icon/$id': typeof ApiPublicIconIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
+  '/api/public/ota/manifest': typeof ApiPublicOtaManifestRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -381,6 +405,7 @@ export interface FileRoutesById {
   '/gift/$code': typeof GiftCodeRoute
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
+  '/tools/am-xen': typeof ToolsAmXenRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
   '/tools/emailqu': typeof ToolsEmailquRoute
   '/tools/free-nokos': typeof ToolsFreeNokosRoute
@@ -392,6 +417,7 @@ export interface FileRoutesById {
   '/support/': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/am-xen': typeof ApiPublicAmXenRoute
   '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
@@ -409,6 +435,7 @@ export interface FileRoutesById {
   '/api/public/c/$action': typeof ApiPublicCActionRoute
   '/api/public/icon/$id': typeof ApiPublicIconIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
+  '/api/public/ota/manifest': typeof ApiPublicOtaManifestRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -429,6 +456,7 @@ export interface FileRouteTypes {
     | '/gift/$code'
     | '/support/$threadId'
     | '/tools/ai-image'
+    | '/tools/am-xen'
     | '/tools/cookie-convert-v2'
     | '/tools/emailqu'
     | '/tools/free-nokos'
@@ -440,6 +468,7 @@ export interface FileRouteTypes {
     | '/support/'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/am-xen'
     | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
@@ -457,6 +486,7 @@ export interface FileRouteTypes {
     | '/api/public/c/$action'
     | '/api/public/icon/$id'
     | '/api/public/media/$'
+    | '/api/public/ota/manifest'
     | '/api/public/v1/$'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -474,6 +504,7 @@ export interface FileRouteTypes {
     | '/gift/$code'
     | '/support/$threadId'
     | '/tools/ai-image'
+    | '/tools/am-xen'
     | '/tools/cookie-convert-v2'
     | '/tools/emailqu'
     | '/tools/free-nokos'
@@ -485,6 +516,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/am-xen'
     | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
@@ -502,6 +534,7 @@ export interface FileRouteTypes {
     | '/api/public/c/$action'
     | '/api/public/icon/$id'
     | '/api/public/media/$'
+    | '/api/public/ota/manifest'
     | '/api/public/v1/$'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -520,6 +553,7 @@ export interface FileRouteTypes {
     | '/gift/$code'
     | '/support/$threadId'
     | '/tools/ai-image'
+    | '/tools/am-xen'
     | '/tools/cookie-convert-v2'
     | '/tools/emailqu'
     | '/tools/free-nokos'
@@ -531,6 +565,7 @@ export interface FileRouteTypes {
     | '/support/'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/am-xen'
     | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
@@ -548,6 +583,7 @@ export interface FileRouteTypes {
     | '/api/public/c/$action'
     | '/api/public/icon/$id'
     | '/api/public/media/$'
+    | '/api/public/ota/manifest'
     | '/api/public/v1/$'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -566,6 +602,7 @@ export interface RootRouteChildren {
   SyaratReferralRoute: typeof SyaratReferralRoute
   GiftCodeRoute: typeof GiftCodeRoute
   ToolsAiImageRoute: typeof ToolsAiImageRoute
+  ToolsAmXenRoute: typeof ToolsAmXenRoute
   ToolsCookieConvertV2Route: typeof ToolsCookieConvertV2Route
   ToolsEmailquRoute: typeof ToolsEmailquRoute
   ToolsFreeNokosRoute: typeof ToolsFreeNokosRoute
@@ -576,6 +613,7 @@ export interface RootRouteChildren {
   ToolsTempMailRoute: typeof ToolsTempMailRoute
   ApiAdminMethodUploadRoute: typeof ApiAdminMethodUploadRoute
   ApiPublicAiImageRoute: typeof ApiPublicAiImageRoute
+  ApiPublicAmXenRoute: typeof ApiPublicAmXenRoute
   ApiPublicDramaRoute: typeof ApiPublicDramaRoute
   ApiPublicEmailquRoute: typeof ApiPublicEmailquRoute
   ApiPublicFreeNokosRoute: typeof ApiPublicFreeNokosRoute
@@ -593,6 +631,7 @@ export interface RootRouteChildren {
   ApiPublicCActionRoute: typeof ApiPublicCActionRoute
   ApiPublicIconIdRoute: typeof ApiPublicIconIdRoute
   ApiPublicMediaSplatRoute: typeof ApiPublicMediaSplatRoute
+  ApiPublicOtaManifestRoute: typeof ApiPublicOtaManifestRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -698,6 +737,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsAiImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/am-xen': {
+      id: '/tools/am-xen'
+      path: '/tools/am-xen'
+      fullPath: '/tools/am-xen'
+      preLoaderRoute: typeof ToolsAmXenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/cookie-convert-v2': {
       id: '/tools/cookie-convert-v2'
       path: '/tools/cookie-convert-v2'
@@ -766,6 +812,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/ai-image'
       fullPath: '/api/public/ai-image'
       preLoaderRoute: typeof ApiPublicAiImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/am-xen': {
+      id: '/api/public/am-xen'
+      path: '/api/public/am-xen'
+      fullPath: '/api/public/am-xen'
+      preLoaderRoute: typeof ApiPublicAmXenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/drama': {
@@ -887,6 +940,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ota/manifest': {
+      id: '/api/public/ota/manifest'
+      path: '/api/public/ota/manifest'
+      fullPath: '/api/public/ota/manifest'
+      preLoaderRoute: typeof ApiPublicOtaManifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/$': {
       id: '/api/public/v1/$'
       path: '/api/public/v1/$'
@@ -937,6 +997,7 @@ const rootRouteChildren: RootRouteChildren = {
   SyaratReferralRoute: SyaratReferralRoute,
   GiftCodeRoute: GiftCodeRoute,
   ToolsAiImageRoute: ToolsAiImageRoute,
+  ToolsAmXenRoute: ToolsAmXenRoute,
   ToolsCookieConvertV2Route: ToolsCookieConvertV2Route,
   ToolsEmailquRoute: ToolsEmailquRoute,
   ToolsFreeNokosRoute: ToolsFreeNokosRoute,
@@ -947,6 +1008,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsTempMailRoute: ToolsTempMailRoute,
   ApiAdminMethodUploadRoute: ApiAdminMethodUploadRoute,
   ApiPublicAiImageRoute: ApiPublicAiImageRoute,
+  ApiPublicAmXenRoute: ApiPublicAmXenRoute,
   ApiPublicDramaRoute: ApiPublicDramaRoute,
   ApiPublicEmailquRoute: ApiPublicEmailquRoute,
   ApiPublicFreeNokosRoute: ApiPublicFreeNokosRoute,
@@ -964,6 +1026,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCActionRoute: ApiPublicCActionRoute,
   ApiPublicIconIdRoute: ApiPublicIconIdRoute,
   ApiPublicMediaSplatRoute: ApiPublicMediaSplatRoute,
+  ApiPublicOtaManifestRoute: ApiPublicOtaManifestRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

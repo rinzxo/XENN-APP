@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
         const html = renderAppLandingHtml({
           apkUrl: process.env["APK_DOWNLOAD_URL"],
           iosUrl: process.env["IOS_PWA_URL"],
-          versionLabel: process.env["APK_VERSION_LABEL"] || "v1.0.0",
+          versionLabel: process.env["APK_VERSION_LABEL"] || "v1.2",
         });
         return new Response(html, {
           headers: {
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Xensyisme | Unduh Aplikasi Resmi" },
-      { name: "description", content: "Unduh aplikasi resmi Xensyisme untuk akses katalog aplikasi premium, Auto Create, Method eksklusif, dan PPOB." },
+      { name: "description", content: "Unduh aplikasi resmi Xensyisme untuk Auto Create akun aplikasi premium instan, Method eksklusif, dan PPOB." },
       { property: "og:title", content: "Xensyisme | Unduh Aplikasi Resmi" },
       { property: "og:description", content: "Unduh aplikasi resmi Xensyisme untuk Android." },
       { property: "og:type", content: "website" },

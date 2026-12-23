@@ -69,7 +69,7 @@ export function resolveHostRouting(request: Request): Response | null {
       const html = renderAppLandingHtml({
         apkUrl: process.env["APK_DOWNLOAD_URL"],
         iosUrl: process.env["IOS_PWA_URL"],
-        versionLabel: process.env["APK_VERSION_LABEL"] || "v1.0.0",
+        versionLabel: process.env["APK_VERSION_LABEL"] || "v1.2",
       });
       return new Response(html, {
         headers: {

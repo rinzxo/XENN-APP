@@ -98,6 +98,50 @@ function renderGameIcon(kind: string) {
   }
 }
 
+type CatalogCardItem = CatalogProduct & {
+  isAutoTool?: boolean;
+  allowFree?: boolean;
+  toolKey?: string;
+  toolTitle?: string;
+};
+
+const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
+  {
+    id: 'auto-netflix',
+    isAutoTool: true,
+    allowFree: false,
+    toolKey: 'nf-xen',
+    toolTitle: 'Netflix (NF XEN)',
+    name: 'Netflix',
+    description: 'Buat link akun Netflix PC, Android, dan TV secara otomatis.',
+    package_label: 'Auto Create · NF XEN',
+    duration_label: 'Otomatis',
+    logo_url: '/logos/apps/netflix.svg',
+    accent_color: '#E50914',
+    price: 0,
+    display_order: -2,
+    stock_count: 1,
+    in_stock: true,
+  },
+  {
+    id: 'auto-alight-motion',
+    isAutoTool: true,
+    allowFree: false,
+    toolKey: 'am-xen',
+    toolTitle: 'Alight Motion (AM XEN)',
+    name: 'Alight Motion',
+    description: 'Buat akun Alight Motion Pro instan atau aktivasi email sendiri.',
+    package_label: 'Auto Create · AM XEN',
+    duration_label: 'Otomatis',
+    logo_url: '/logos/apps/alight-motion.svg',
+    accent_color: '#00E5A0',
+    price: 0,
+    display_order: -1,
+    stock_count: 1,
+    in_stock: true,
+  },
+];
+
 export default function HomeScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -107,11 +151,10 @@ export default function HomeScreen() {
   const router = useRouter();
   const { token, bootstrap, isLoading, isRefetching, error, refresh } = useAuth();
 
-  const listRef = useRef<FlatList<CatalogProduct>>(null);
+  const listRef = useRef<FlatList<CatalogCardItem>>(null);
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<CatalogProduct | null>(null);
-  const [qty, setQty] = useState(1);
-  const [payMethod, setPayMethod] = useState<'qris' | 'balance'>('qris');
+  const [selected, setSelected] = useState<CatalogCardItem | null>(null);
+  const [processingNote, setProcessingNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
 
@@ -119,10 +162,11 @@ export default function HomeScreen() {
   const catalog = bootstrap?.catalog ?? [];
   const plans = bootstrap?.plans ?? [];
 
-  const filtered = useMemo(() => {
+  const filtered = useMemo<CatalogCardItem[]>(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return catalog;
-    return catalog.filter(
+    const combined: CatalogCardItem[] = [...AUTO_CATALOG_TOOLS, ...catalog];
+    if (!q) return combined;
+    return combined.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         (p.package_label || '').toLowerCase().includes(q) ||
@@ -172,55 +216,69 @@ export default function HomeScreen() {
     } as never);
   }
 
-  function openBuyModal(item: CatalogProduct) {
+  function openBuyModal(item: CatalogCardItem) {
     if (!token || !customer) {
       router.push('/auth');
       return;
     }
-    const isFreeAllowedProduct = /alight\s*motion/i.test(item.name);
-    if (!customer.reseller.active && !customer.reseller.trial && !isFreeAllowedProduct) {
+    if (item.isAutoTool && item.toolKey) {
+      if (!item.allowFree && !customer.reseller.active) {
+        openSubscriptionGate();
+        return;
+      }
+      if (item.toolKey === 'am-xen') {
+        router.push('/tool-am-xen' as never);
+        return;
+      }
+      router.push({
+        pathname: '/tool-webview',
+        params: { tool: item.toolKey, title: item.toolTitle || item.name },
+      } as never);
+      return;
+    }
+    if (!customer.reseller.active) {
       openSubscriptionGate();
       return;
     }
+    setProcessingNote(
+      item.in_stock ? '' : 'Layanan sedang maintenance. Silakan coba kembali beberapa saat lagi.',
+    );
     setSelected(item);
-    setQty(1);
-    setPayMethod('qris');
   }
 
-  async function handleCheckoutProduct() {
+  async function handleCreateFreeAccount() {
     if (!selected || !token) return;
     setSubmitting(true);
+    setProcessingNote('');
     try {
-      const res = await api.createOrder(
-        { type: 'product', id: selected.id, quantity: qty, payment_method: payMethod },
-        token,
-      );
+      const res = await api.createFreeAccount(selected.id, token);
       setSelected(null);
-      if (res.paid_with_balance) {
-        await refresh();
-        showNotice('Berhasil', `${t('paidSuccess')} (${res.order_code})`);
-        router.navigate('/(tabs)/library' as never);
-      } else {
-        setActiveOrder(res.order);
-        router.push('/checkout');
-      }
+      await refresh();
+      showNotice('Berhasil', 'Akun berhasil dibuat! Hasil langsung dikirim.');
+      router.push({
+        pathname: '/library/[id]',
+        params: {
+          id: res.item.id,
+          name: res.item.name,
+          quantity: '1',
+          orderCode: res.item.order_code,
+        },
+      } as never);
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'NOT_RESELLER' || e.code === 'TRIAL_LIMIT')) {
+      if (e instanceof ApiError && e.code === 'NOT_RESELLER') {
         setSelected(null);
-        openSubscriptionGate(
-          e.code === 'TRIAL_LIMIT'
-            ? {
-              title: 'Limit Free User Habis',
-              message:
-                e.message ||
-                'Limit Free User 10 akun Alight Motion hari ini sudah habis. Berlangganan sekarang untuk membeli tanpa limit.',
-              hideTrial: true,
-            }
-            : {},
-        );
+        openSubscriptionGate();
         return;
       }
-      showNotice('Gagal', e instanceof Error ? e.message : 'Gagal membuat pesanan.', { tone: 'error' });
+      if (e instanceof ApiError && e.code === 'PROCESSING') {
+        const msg =
+          e.message || 'Akun lagi diproses oleh sistem. Silakan coba kembali beberapa saat lagi.';
+        setProcessingNote(msg);
+        showNotice('Lagi Diproses', msg);
+        void refresh();
+        return;
+      }
+      showNotice('Gagal', e instanceof Error ? e.message : 'Gagal membuat akun.', { tone: 'error' });
     } finally {
       setSubmitting(false);
     }
@@ -260,7 +318,8 @@ export default function HomeScreen() {
     try {
       const res = await api.claimTrial(token);
       await refresh();
-      showNotice('Trial Aktif', `Trial ${res.days} hari berhasil diklaim!`);
+      const lbl = res.label || (res.hours ? `${res.hours} Jam` : `${res.days} Hari`);
+      showNotice('Trial Aktif', `Trial ${lbl} berhasil diklaim! Semua fitur Auto Create terbuka.`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
         showNotice('Verifikasi Email Diperlukan', e.message, {
@@ -284,9 +343,6 @@ export default function HomeScreen() {
       </View>
     );
   }
-
-  const totalOrder = selected ? selected.price * qty : 0;
-  const canPayBalance = Boolean(customer && customer.balance >= totalOrder && totalOrder > 0);
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
@@ -322,7 +378,7 @@ export default function HomeScreen() {
                 </Text>
 
                 <Text style={[styles.heroDesc, isWide && { textAlign: 'left' }]}>
-                  Temukan berbagai aplikasi premium pilihan. Nikmati pengalaman digital eksklusif di
+                  Buat App Prem Sepuasnya Dan Sebebasnya. Nikmati mesin Auto Create eksklusif di
                   XENSYISME.
                 </Text>
 
@@ -330,7 +386,7 @@ export default function HomeScreen() {
                   <Pressable
                     onPress={() => listRef.current?.scrollToOffset({ offset: 680, animated: true })}
                     style={({ pressed }) => [styles.whiteBtn, pressed && { opacity: 0.88 }]}>
-                    <Text style={styles.whiteBtnText}>Jelajahi Katalog</Text>
+                    <Text style={styles.whiteBtnText}>Buat Akun Sekarang</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => router.navigate('/(tabs)/langganan' as never)}
@@ -423,9 +479,9 @@ export default function HomeScreen() {
             <View style={{ gap: 12 }}>
               <View style={isWide ? styles.catalogHeadWide : { gap: 10 }}>
                 <View>
-                  <Text style={styles.sectionTitle}>Katalog Aplikasi</Text>
+                  <Text style={styles.sectionTitle}>Katalog Auto Create</Text>
                   <Text style={styles.sectionSub}>
-                    Pilih lisensi aplikasi premium yang kamu butuhkan
+                    Pilih aplikasi premium untuk buat akun gratis secara instan
                   </Text>
                 </View>
                 <View style={[styles.searchWrap, isWide && { width: 280 }]}>
@@ -462,13 +518,20 @@ export default function HomeScreen() {
         }
         renderItem={({ item }) => {
           const logo = resolveMediaUrl(item.logo_url);
+          const ready = item.isAutoTool || item.in_stock;
+          const badgeText = item.isAutoTool ? 'OTOMATIS' : item.in_stock ? 'SIAP' : 'Maintenance';
+          const footerText = item.isAutoTool
+            ? 'Buat Akun Otomatis'
+            : item.in_stock
+              ? 'GRATIS · Buat Akun'
+              : 'Lagi Maintenance';
           return (
             <Pressable
-              onPress={() => item.in_stock && openBuyModal(item)}
+              onPress={() => openBuyModal(item)}
               style={({ pressed }) => [
                 styles.prodCard,
-                { opacity: item.in_stock ? 1 : 0.55 },
-                pressed && item.in_stock && { transform: [{ scale: 0.97 }] },
+                { opacity: ready ? 1 : 0.78 },
+                pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               <View style={styles.prodTop}>
                 {logo ? (
@@ -483,15 +546,19 @@ export default function HomeScreen() {
                 <View
                   style={[
                     styles.stockBadge,
-                    { backgroundColor: item.in_stock ? c.successBg : c.dangerBg },
+                    {
+                      backgroundColor: ready
+                        ? c.successBg
+                        : 'rgba(251, 191, 36, 0.14)',
+                    },
                   ]}>
                   <Text
                     style={{
-                      color: item.in_stock ? c.success : c.danger,
+                      color: ready ? c.success : '#FBBF24',
                       fontSize: 10,
                       fontWeight: '700',
                     }}>
-                    {item.in_stock ? `${item.stock_count}` : t('outOfStock')}
+                    {badgeText}
                   </Text>
                 </View>
               </View>
@@ -499,9 +566,15 @@ export default function HomeScreen() {
                 {item.name}
               </Text>
               <Text style={styles.prodMeta} numberOfLines={1}>
-                {[item.package_label, item.duration_label].filter(Boolean).join(' · ') || 'Digital'}
+                {[item.package_label, item.duration_label].filter(Boolean).join(' · ') || 'Auto Create'}
               </Text>
-              <Text style={styles.prodPrice}>{formatIdr(item.price)}</Text>
+              <Text
+                style={[
+                  styles.prodPrice,
+                  { color: ready ? '#3DBE9A' : '#FBBF24', fontSize: 12.5 },
+                ]}>
+                {footerText}
+              </Text>
             </Pressable>
           );
         }}
@@ -515,7 +588,7 @@ export default function HomeScreen() {
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                      {t('claimTrial')} ({bootstrap.trial_offer.days} Hari)
+                      Klaim Trial ({bootstrap.trial_offer.label || (bootstrap.trial_offer.hours ? `${bootstrap.trial_offer.hours} Jam` : `${bootstrap.trial_offer.days} Hari`)})
                     </Text>
                   )}
                 </Pressable>
@@ -535,27 +608,32 @@ export default function HomeScreen() {
                 return (
                   <View key={plan.id} style={styles.planCard}>
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
-                        {plan.name}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
+                          {plan.name}
+                        </Text>
+                        {plan.final_price < plan.price ? (
+                          <View style={{ backgroundColor: 'rgba(61,190,154,0.16)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+                            <Text style={{ color: '#3DBE9A', fontSize: 9.5, fontWeight: '800' }}>PROMO</Text>
+                          </View>
+                        ) : null}
+                      </View>
                       <Text style={{ color: '#8E939A', fontSize: 12 }}>
                         {plan.duration_days ? `${plan.duration_days} Hari` : 'Lifetime'}
+                        {plan.final_price < plan.price ? ` · Normal ${formatIdr(plan.price)}` : ''}
                       </Text>
                       <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 22, marginTop: 4 }}>
                         {formatIdr(plan.final_price)}
                       </Text>
                       <Text style={{ color: '#B4B7BD', fontSize: 11.5, marginTop: 4 }}>
-                        ✓ Semua aplikasi premium &amp; Tools
+                        ✓ Buat App Prem Sepuasnya (11 Aplikasi &amp; Tools)
                       </Text>
-                      <Text style={{ color: '#F1F1F2', fontSize: 11.5 }}>{nfText}</Text>
                       <Text style={{ color: caps.methods ? '#F1F1F2' : '#8E939A', fontSize: 11.5 }}>
                         {caps.methods ? '✓ Include Method (Foto & Video)' : '✕ Tanpa Method Eksklusif'}
                       </Text>
-                      {caps.gift_passes ? (
-                        <Text style={{ color: '#3DBE9A', fontSize: 11.5, fontWeight: '600' }}>
-                          ✓ Bonus {caps.gift_passes} Link Gift 7 Hari
-                        </Text>
-                      ) : null}
+                      <Text style={{ color: caps.gift_passes ? '#3DBE9A' : '#8E939A', fontSize: 11.5, fontWeight: caps.gift_passes ? '600' : '400' }}>
+                        {caps.gift_passes ? `✓ Bonus ${caps.gift_passes} Link Gift` : '✕ Tanpa Bonus Link Gift'}
+                      </Text>
                     </View>
                     <Pressable
                       disabled={submitting}
@@ -575,7 +653,7 @@ export default function HomeScreen() {
         }
       />
 
-      {/* Bottom Sheet Checkout Modal */}
+      {/* Bottom Sheet Auto Create Modal */}
       <Modal
         visible={Boolean(selected)}
         transparent
@@ -586,88 +664,86 @@ export default function HomeScreen() {
             <View style={styles.sheetHandle} />
             {selected ? (
               <>
-                <Text style={styles.modalTitle}>{selected.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  {resolveMediaUrl(selected.logo_url) ? (
+                    <Image
+                      source={{ uri: resolveMediaUrl(selected.logo_url)! }}
+                      style={{ width: 44, height: 44, borderRadius: 12 }}
+                    />
+                  ) : null}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalTitle}>{selected.name}</Text>
+                    <Text style={{ color: '#8A9395', fontSize: 12, marginTop: 2 }}>
+                      Auto Create · Gratis Member
+                    </Text>
+                  </View>
+                </View>
+
                 {selected.description ? (
-                  <Text style={{ color: '#8A9395', fontSize: 12, marginTop: 6, lineHeight: 18 }}>
+                  <Text style={{ color: '#A7A9AE', fontSize: 12.5, marginTop: 12, lineHeight: 19 }}>
                     {selected.description}
                   </Text>
                 ) : null}
 
-                <View style={[styles.rowBetween, { marginTop: 18 }]}>
-                  <Text style={{ color: '#A7A9AE', fontWeight: '600', fontSize: 13 }}>
-                    {t('quantity')}
-                  </Text>
-                  <View style={styles.qtyRow}>
-                    <Pressable onPress={() => setQty((n) => Math.max(1, n - 1))} style={styles.qtyBtn}>
-                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>−</Text>
-                    </Pressable>
+                <View
+                  style={{
+                    marginTop: 14,
+                    padding: 12,
+                    borderRadius: 14,
+                    backgroundColor: '#101113',
+                    borderWidth: 1,
+                    borderColor: 'rgba(255,255,255,0.08)',
+                    gap: 8,
+                  }}>
+                  <View style={styles.rowBetween}>
+                    <Text style={{ color: '#8A9395', fontSize: 12 }}>Status Mesin</Text>
                     <Text
-                      style={{ color: '#FFFFFF', fontWeight: '700', minWidth: 32, textAlign: 'center' }}>
-                      {qty}
+                      style={{
+                        color: selected.in_stock ? '#3DBE9A' : '#FBBF24',
+                        fontWeight: '700',
+                        fontSize: 12,
+                      }}>
+                      {selected.in_stock ? 'SIAP DIGUNAKAN' : 'LAGI MAINTENANCE'}
                     </Text>
-                    <Pressable
-                      onPress={() => setQty((n) => Math.min(selected.stock_count || 1, n + 1))}
-                      style={styles.qtyBtn}>
-                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>+</Text>
-                    </Pressable>
+                  </View>
+                  <View style={styles.rowBetween}>
+                    <Text style={{ color: '#8A9395', fontSize: 12 }}>Biaya</Text>
+                    <Text style={{ color: '#3DBE9A', fontWeight: '700', fontSize: 12 }}>
+                      GRATIS (Khusus Member)
+                    </Text>
                   </View>
                 </View>
 
-                <Text
-                  style={{
-                    color: '#A7A9AE',
-                    fontWeight: '600',
-                    fontSize: 13,
-                    marginTop: 16,
-                    marginBottom: 8,
-                  }}>
-                  {t('paymentMethod')}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Pressable
-                    onPress={() => setPayMethod('qris')}
-                    style={[
-                      styles.methodBtn,
-                      payMethod === 'qris' && { borderColor: '#FFFFFF', backgroundColor: '#282A30' },
-                    ]}>
-                    <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>{t('payQris')}</Text>
-                  </Pressable>
-                  <Pressable
-                    disabled={!canPayBalance}
-                    onPress={() => setPayMethod('balance')}
-                    style={[
-                      styles.methodBtn,
-                      payMethod === 'balance' && {
-                        borderColor: '#FFFFFF',
-                        backgroundColor: '#282A30',
-                      },
-                      !canPayBalance && { opacity: 0.4 },
-                    ]}>
-                    <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 12 }}>
-                      {t('payBalance')} ({formatIdr(customer?.balance ?? 0)})
+                {processingNote ? (
+                  <View
+                    style={{
+                      marginTop: 12,
+                      padding: 12,
+                      borderRadius: 14,
+                      backgroundColor: 'rgba(251, 191, 36, 0.12)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(251, 191, 36, 0.30)',
+                    }}>
+                    <Text style={{ color: '#FDE68A', fontSize: 12, lineHeight: 18 }}>
+                      {processingNote}
                     </Text>
-                  </Pressable>
-                </View>
+                  </View>
+                ) : null}
 
-                <View style={[styles.rowBetween, { marginTop: 18 }]}>
-                  <Text style={{ color: '#8A9395', fontSize: 13 }}>{t('total')}</Text>
-                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 20 }}>
-                    {formatIdr(totalOrder)}
-                  </Text>
-                </View>
-
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
                   <Pressable onPress={() => setSelected(null)} style={[styles.darkBtn, { flex: 1 }]}>
-                    <Text style={styles.darkBtnText}>Batal</Text>
+                    <Text style={styles.darkBtnText}>Tutup</Text>
                   </Pressable>
                   <Pressable
                     disabled={submitting}
-                    onPress={handleCheckoutProduct}
+                    onPress={handleCreateFreeAccount}
                     style={[styles.whiteBtn, { flex: 2 }]}>
                     {submitting ? (
                       <ActivityIndicator color="#101113" />
                     ) : (
-                      <Text style={styles.whiteBtnText}>{t('buyNow')}</Text>
+                      <Text style={styles.whiteBtnText}>
+                        {selected.in_stock ? 'Buat Akun Gratis' : 'Coba Buat Akun'}
+                      </Text>
                     )}
                   </Pressable>
                 </View>

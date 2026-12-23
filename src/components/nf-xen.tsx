@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { customerSessionHeaders } from "@/lib/customer-session";
 import { Check, Copy, ExternalLink, LoaderCircle, Monitor, ShieldCheck, Smartphone, Sparkles, Tv, X } from "lucide-react";
-import nfLogo from "@/assets/nf-xen-logo.jpg.asset.json";
 import { Button } from "@/components/ui/button";
 
 type Links = { pc: string; android: string; tv: string };
@@ -122,8 +121,8 @@ export function NfXen() {
     <main ref={content} className="bg-background p-4 text-foreground sm:p-6">
       <header className="mb-5 flex items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-3">
-          <img src={nfLogo.url} alt="" width={40} height={40} className="size-10 rounded-lg object-cover" />
-          <div><h1 className="text-base font-bold">NF XEN V1</h1><p className="mt-1 text-xs text-muted-foreground">Create link PC, Android, dan TV</p></div>
+          <img src="/logos/apps/netflix.svg" alt="Netflix" width={40} height={40} className="size-10 rounded-lg object-cover" />
+          <div><h1 className="text-base font-bold">Netflix (NF XEN)</h1><p className="mt-1 text-xs text-muted-foreground">Create link PC, Android, dan TV</p></div>
         </div>
         <Button variant="ghost" size="icon" aria-label="Tutup NF XEN" title="Tutup NF XEN" onClick={() => {
           if (window.parent !== window) window.parent.postMessage({ type: "nf-converter-close" }, window.location.origin);

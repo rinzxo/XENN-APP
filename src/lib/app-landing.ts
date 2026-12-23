@@ -26,7 +26,7 @@ export function renderAppLandingHtml(opts: {
 }): string {
   const apkUrl = safeDownloadUrl(opts.apkUrl);
   const iosUrl = safeDownloadUrl(opts.iosUrl);
-  const version = (opts.versionLabel || "v1.0.0").trim().slice(0, 24);
+  const version = (opts.versionLabel || "v1.2").trim().slice(0, 24);
 
   const apkCtaHtml = apkUrl
     ? `<a href="${escapeHtml(apkUrl)}" class="cta-primary" rel="noopener noreferrer">Download APK Android (${escapeHtml(version)})</a>`
@@ -44,7 +44,8 @@ export function renderAppLandingHtml(opts: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Xensyisme | Unduh Aplikasi Resmi</title>
-  <meta name="description" content="Akses katalog aplikasi premium, Auto Create, Method eksklusif, PPOB, dan saldo reseller langsung dari aplikasi Android resmi Xensyisme." />
+  <meta name="author" content="RINZ GROUP CO." />
+  <meta name="description" content="Aplikasi Auto Create pembuat akun aplikasi premium instan (Netflix, Alight Motion, Disney+, Spotify, dll.), Method eksklusif, dan PPOB langsung dari aplikasi Android resmi Xensyisme." />
   <link rel="icon" type="image/png" href="/icons/icon-192.png" />
   <style>
     :root {
@@ -354,16 +355,16 @@ export function renderAppLandingHtml(opts: {
         <h2 id="fitur-title">Yang Tersedia di Aplikasi</h2>
         <div class="features">
           <article class="feature">
-            <h3>Katalog Digital &amp; Library Otomatis</h3>
-            <p>Beli produk satuan maupun massal via QRIS atau saldo. Akun langsung tersimpan rapi di Library kamu.</p>
+            <h3>Buat App Prem Sepuasnya</h3>
+            <p>Auto Create 11 aplikasi premium (Netflix, Alight Motion, Disney+, Crunchyroll, Prime Video, HBO Max, Deezer, Spotify, Manus, PIA VPN, PopVPN) langsung jadi &amp; tersimpan di Library.</p>
           </article>
           <article class="feature">
-            <h3>Auto Create &amp; Member Tools</h3>
-            <p>NF XEN V1/V2 dengan kuota harian per paket (10x, 50x, hingga tanpa batas), Free Nokos, Suntik Xen, dan Temp Mail.</p>
+            <h3>Auto Create Otomatis &amp; Member Tools</h3>
+            <p>Netflix (NF XEN) &amp; Alight Motion (AM XEN) otomatis instan, dilengkapi Generator Email, EmailQu, Free Nokos, dan Ai Gambar.</p>
           </article>
           <article class="feature">
-            <h3>Method Eksklusif &amp; Gift 7 Hari</h3>
-            <p>Paket 1 Tahun mendapatkan akses penuh Method (foto &amp; video) serta 3 link Gift Langganan 7 Hari untuk dibagikan ke teman.</p>
+            <h3>2 Paket Lifetime &amp; Trial Akses Penuh</h3>
+            <p>Tersedia paket Lifetime Rp150.000 dan Lifetime VIP Rp300.000 (bonus 3 Link Gift + Method Eksklusif), plus Klaim Trial langsung di aplikasi.</p>
           </article>
           <article class="feature">
             <h3>Update Otomatis Tanpa Install Ulang</h3>
@@ -392,7 +393,7 @@ export function renderAppLandingHtml(opts: {
     </main>
 
     <footer>
-      <span>Xensyisme · Digital Storefront</span>
+      <span>Xensyisme v1.2 · Xenobv Dev</span>
       <nav aria-label="Tautan bawah">
         <a href="/privacy">Kebijakan Privasi</a>
         <a href="/docs">Dokumentasi API</a>

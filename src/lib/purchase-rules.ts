@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MINIMUM_TOTAL = 1000;
 export const MAXIMUM_TOTAL = 1_000_000;
-export const unitPriceSchema = z.number().int().min(1).max(100_000_000);
+export const unitPriceSchema = z.number().int().min(0).max(100_000_000);
 export function minimumQuantity(price: number) {
   return Math.ceil(MINIMUM_TOTAL / price);
 }

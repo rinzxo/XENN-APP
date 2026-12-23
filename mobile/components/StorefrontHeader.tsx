@@ -50,7 +50,7 @@ export function StorefrontHeader() {
               </View>
             </View>
             <Text numberOfLines={1} style={[styles.brandSub, isCompact && styles.brandSubCompact]}>
-              Digital Storefront
+              Buat App Prem Sepuasnya
             </Text>
           </View>
         </Pressable>
@@ -99,7 +99,7 @@ export function StorefrontHeader() {
               ]}
             />
             <Text numberOfLines={1} ellipsizeMode="tail" style={styles.accessText}>
-              {isPro ? (customer?.reseller.plan || 'PRO').toUpperCase() : 'FREE'}
+              {isPro ? (customer?.reseller.plan || 'AKTIF').toUpperCase() : 'TERKUNCI'}
             </Text>
           </Pressable>
         </View>

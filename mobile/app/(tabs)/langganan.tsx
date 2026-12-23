@@ -64,7 +64,8 @@ export default function LanggananScreen() {
     try {
       const res = await api.claimTrial(token);
       await refresh();
-      showNotice('Free User Aktif', `Akses Free User ${res.days} hari berhasil diaktifkan!`);
+      const lbl = res.label || (res.hours ? `${res.hours} Jam` : `${res.days} Hari`);
+      showNotice('Trial Aktif', `Trial ${lbl} berhasil diklaim! Semua fitur Auto Create terbuka.`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
         showNotice('Verifikasi Email Diperlukan', e.message, {
@@ -73,7 +74,7 @@ export default function LanggananScreen() {
           onAction: () => router.navigate('/(tabs)/profile' as never),
         });
       } else {
-        showNotice('Gagal', e instanceof Error ? e.message : 'Akses Free User tidak tersedia.', { tone: 'error' });
+        showNotice('Gagal', e instanceof Error ? e.message : 'Trial tidak tersedia.', { tone: 'error' });
       }
     } finally {
       setBusyId(null);
@@ -114,18 +115,19 @@ export default function LanggananScreen() {
     }
   }
 
+  const trialOfferLabel = trialOffer
+    ? trialOffer.label || (trialOffer.hours ? `${trialOffer.hours} Jam` : `${trialOffer.days} Hari`)
+    : '';
   const statusPill = isActive
     ? (reseller?.plan || 'AKTIF').toUpperCase()
-    : reseller?.trial
-      ? 'FREE USER'
-      : 'FREE';
+    : 'TERKUNCI';
   const statusText = isActive
-    ? reseller?.expires_at
-      ? `Langganan aktif sampai ${formatShortDate(reseller.expires_at, lang)}.`
-      : 'Langganan aktif (Lifetime).'
-    : reseller?.trial
-      ? `Free User aktif (${reseller.trial.remaining}/${reseller.trial.limit} sisa Alight Motion hari ini).`
-      : 'Kamu belum berlangganan. Aktifkan Free User atau pilih paket di bawah.';
+    ? reseller?.trial
+      ? `${reseller.trial.label || 'Trial'} aktif! Semua fitur Auto Create terbuka sementara.`
+      : reseller?.expires_at
+        ? `Langganan aktif sampai ${formatShortDate(reseller.expires_at, lang)}.`
+        : 'Langganan aktif (Lifetime).'
+    : 'Semua fitur terkunci. Klaim Trial atau pilih paket Lifetime di bawah.';
 
   const trialClaimDisabled = isActive || Boolean(reseller?.trial_claimed) || !trialOffer;
   const availableGiftCount = giftPasses.filter((p) => p.status === 'available').length;
@@ -139,7 +141,7 @@ export default function LanggananScreen() {
       {/* Title Block */}
       <View>
         <Text style={styles.pageTitle}>LANGGANAN</Text>
-        <Text style={styles.pageSub}>Pilih Free User gratis atau langganan resmi Xensyisme.</Text>
+        <Text style={styles.pageSub}>Buat App Prem Sepuasnya Dan Sebebasnya. Klaim Trial atau pilih paket Lifetime.</Text>
       </View>
 
       {/* Transparent Status Kamu row */}
@@ -262,27 +264,22 @@ export default function LanggananScreen() {
         </View>
       ) : null}
 
-      {/* Card: Keuntungan Free User */}
-      <View style={styles.sectionCard}>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardHeading}>Keuntungan Free User</Text>
-          <View style={styles.pillMuted}>
-            <Text style={styles.pillMutedText}>
-              {trialOffer ? `${trialOffer.days} HARI GRATIS` : 'GRATIS'}
-            </Text>
+      {/* Card: Klaim Trial */}
+      {trialOffer ? (
+        <View style={styles.sectionCard}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardHeading}>Trial Akses Penuh</Text>
+            <View style={styles.pillMuted}>
+              <Text style={styles.pillMutedText}>{trialOfferLabel.toUpperCase()} GRATIS</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.checklist}>
-          <CheckRow ok text="Gratis daftar akun tanpa biaya langganan" />
-          <CheckRow ok text="Beli produk Alight Motion maksimal 10 akun/hari (reset 00.00 WIB)" />
-          <CheckRow ok text="Akses Top Up Pulsa, Kuota, Top Up Game, PPOB & Jaspay" />
-          <CheckRow ok text="Ikut program Referral & tarik komisi saldo" />
-          <CheckRow ok={false} text="Aplikasi lain di katalog terkunci (khusus langganan resmi)" />
-          <CheckRow ok={false} text="Tools, Auto Create, Method, Developer & API Key terkunci" />
-        </View>
+          <View style={styles.checklist}>
+            <CheckRow ok text="Gratis tanpa bayar, sekali klaim per akun" />
+            <CheckRow ok text="Akses SEMUA fitur Auto Create (11 aplikasi, Tools & Method) selama masa trial" />
+            <CheckRow ok={false} text="Tanpa bonus 3 Link Gift (khusus paket Rp300.000)" />
+          </View>
 
-        {trialOffer ? (
           <Pressable
             disabled={trialClaimDisabled || busyId !== null}
             onPress={() => void handleClaimTrial()}
@@ -296,29 +293,28 @@ export default function LanggananScreen() {
             ) : (
               <Text style={styles.trialBtnText}>
                 {reseller?.trial_claimed
-                  ? 'Free User Sudah Pernah Diklaim'
-                  : `Aktifkan Free User ${trialOffer.days} Hari`}
+                  ? 'Trial Sudah Pernah Diklaim'
+                  : `Klaim Trial ${trialOfferLabel}`}
               </Text>
             )}
           </Pressable>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       {/* Card: Keuntungan Langganan */}
       <View style={styles.sectionCard}>
         <View style={styles.rowBetween}>
           <Text style={styles.cardHeading}>Keuntungan Langganan</Text>
           <View style={styles.pillWhite}>
-            <Text style={styles.pillWhiteText}>RESMI</Text>
+            <Text style={styles.pillWhiteText}>LIFETIME</Text>
           </View>
         </View>
 
         <View style={styles.checklist}>
-          <CheckRow ok text="Beli semua aplikasi di katalog tanpa batas harian" />
-          <CheckRow ok text="Akses semua Tools & Auto Create (Free Nokos, Suntik Xen, NF XEN)" />
-          <CheckRow ok text="Limit Create Netflix: 10x/hari (10h), 50x/hari (30h), Tanpa Batas (1 Tahun)" />
-          <CheckRow ok text="Paket 1 Tahun: Include Method Eksklusif + 3 Link Gift 7 Hari" />
-          <CheckRow ok text="Developer: API Key XENSY_, saldo & integrasi reseller" />
+          <CheckRow ok text="Buat App Prem Sepuasnya Dan Sebebasnya (11 Aplikasi Premium)" />
+          <CheckRow ok text="Auto Create Netflix (NF XEN) & Alight Motion (AM XEN) Tanpa Batas" />
+          <CheckRow ok text="Paket Rp150.000: Full Auto Create Lifetime (tanpa bonus link & Method)" />
+          <CheckRow ok text="Paket Rp300.000: Full Auto Create + Bonus 3 Link Gift + Method Eksklusif" />
         </View>
       </View>
 
@@ -359,15 +355,16 @@ export default function LanggananScreen() {
                   </Text>
 
                   <View style={styles.planBenefits}>
-                    <CheckRow ok text="Semua aplikasi premium & Tools" />
-                    <CheckRow ok text={nfLabel} />
+                    <CheckRow ok text="Buat App Prem Sepuasnya (11 Aplikasi & Tools)" />
+                    <CheckRow ok text="Auto Create Netflix & Alight Motion Tanpa Batas" />
                     <CheckRow
                       ok={caps.methods}
-                      text={caps.methods ? 'Include Method Eksklusif (Link)' : 'Tanpa Method Eksklusif'}
+                      text={caps.methods ? 'Include Method Eksklusif (Foto & Video)' : 'Tanpa Method Eksklusif'}
                     />
-                    {caps.gift_passes ? (
-                      <CheckRow ok text={`Bonus ${caps.gift_passes} Link Gift Langganan 7 Hari`} />
-                    ) : null}
+                    <CheckRow
+                      ok={Boolean(caps.gift_passes)}
+                      text={caps.gift_passes ? `Bonus ${caps.gift_passes} Link Gift untuk Teman` : 'Tanpa Bonus Link Gift'}
+                    />
                   </View>
 
                   <Pressable

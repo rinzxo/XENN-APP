@@ -2,7 +2,7 @@
   "expo": {
     "name": "Xensyisme",
     "slug": "xensyisme",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "xensyisme",
@@ -11,7 +11,7 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/daff3528-262c-4a1d-a9bb-9111e4565c6b",
+      "url": "https://xensyismesupply.web.id/api/public/ota/manifest",
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
@@ -50,6 +50,7 @@
       "typedRoutes": true
     },
     "extra": {
+      "publisher": "RINZ GROUP CO.",
       "router": {
         "asyncRoutes": {
           "web": true

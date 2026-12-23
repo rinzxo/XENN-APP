@@ -22,6 +22,25 @@ export function parseBulkStockLinks(value: string): string[] {
   return value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 }
 
+/**
+ * Splits bulk cookie input into individual cookie payloads.
+ * Uses `---` separator lines when present (for multi-line JSON/Netscape cookies),
+ * otherwise treats each non-empty line as one cookie stock item.
+ */
+export function parseBulkStockCookies(value: string): string[] {
+  const normalized = value.replace(/\r\n/g, "\n");
+  if (/^\s*---\s*$/m.test(normalized)) {
+    return normalized
+      .split(/^\s*---\s*$/m)
+      .map((chunk) => chunk.trim())
+      .filter(Boolean);
+  }
+  return normalized
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 /** In-stock products rise to the top while preserving display_order and created_at within each group. */
 export function sortCatalogByStock<
   T extends { in_stock: boolean; display_order?: number | null; created_at?: string | null },

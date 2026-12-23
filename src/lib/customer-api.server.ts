@@ -140,8 +140,11 @@ async function resellerStatus(customerId: string) {
   const activeTrial = (allMemberships ?? []).find(
     (r) => r.source === "trial" && r.status === "active" && r.expires_at && new Date(r.expires_at) > now,
   );
-  const m = currentPaidMembership(paidRows, now);
-  const active = m?.status === "active" && (!m.expires_at || new Date(m.expires_at) > now);
+  const paidM = currentPaidMembership(paidRows, now);
+  const paidActive = paidM?.status === "active" && (!paidM.expires_at || new Date(paidM.expires_at) > now);
+  // Active Trial unlocks all features until expires_at (no free user tier).
+  const m = paidActive ? paidM : activeTrial ?? paidM;
+  const active = Boolean(m?.status === "active" && (!m.expires_at || new Date(m.expires_at) > now));
   const status = active
     ? "active"
     : m?.status === "active" && m.expires_at && new Date(m.expires_at) <= now
@@ -150,9 +153,14 @@ async function resellerStatus(customerId: string) {
         ? m.status
         : ("none" as const);
   let trial = null;
-  if (!active && activeTrial?.expires_at) {
-    const used = await trialUsedToday(customerId);
-    trial = { expires_at: activeTrial.expires_at, used_today: used, limit: TRIAL_DAILY_LIMIT, remaining: Math.max(0, TRIAL_DAILY_LIMIT - used) };
+  if (!paidActive && activeTrial?.expires_at) {
+    trial = {
+      expires_at: activeTrial.expires_at,
+      label: activeTrial.plan_name_snapshot || "Trial",
+      used_today: 0,
+      limit: 0,
+      remaining: 0,
+    };
   }
   const caps = membershipCapabilities(m, now);
   let nf_quota = null;
@@ -164,6 +172,7 @@ async function resellerStatus(customerId: string) {
     active,
     status,
     plan: m?.plan_name_snapshot,
+    source: m?.source ?? null,
     duration_days: m?.duration_days ?? null,
     expires_at: m?.expires_at ?? null,
     capabilities: caps,
@@ -306,7 +315,7 @@ export async function handleCustomerAction(action: string, request: Request): Pr
         cached("popups", 60_000, async () => await supabaseAdmin.from("popups").select("id, title, image_url, target_url, frequency, updated_at").eq("is_active", true).order("display_order")),
         cached("channels", 60_000, async () => await supabaseAdmin.from("channel_links").select("id, title, url").eq("is_active", true).order("display_order")),
         getCustomer(request),
-        cached("trials", 30_000, async () => await supabaseAdmin.from("trial_campaigns").select("duration_days, max_claims, claimed_count").eq("is_active", true).order("created_at", { ascending: false })),
+        cached("trials", 30_000, async () => await (supabaseAdmin as any).from("trial_campaigns").select("duration_days, duration_hours, max_claims, claimed_count").eq("is_active", true).order("created_at", { ascending: false })),
       ]);
       const offer = (trials.data ?? []).find((t) => t.claimed_count < t.max_claims);
       let customer = null;
@@ -349,12 +358,21 @@ export async function handleCustomerAction(action: string, request: Request): Pr
         ok: true,
         settings,
         catalog,
-        plans: (plans.data ?? []).map((p) => ({ ...p, final_price: effectivePlanPrice(p), capabilities: planCapabilities(p.duration_days) })),
+        plans: (plans.data ?? []).map((p) => {
+          const finalPrice = effectivePlanPrice(p);
+          return { ...p, final_price: finalPrice, capabilities: planCapabilities(p.duration_days, "subscription", p.name, finalPrice) };
+        }),
         popups: popups.data ?? [],
         channels: channels.data ?? [],
         qris_configured: payConfig().configured,
         payment_open: true,
-        trial_offer: offer ? { days: offer.duration_days } : null,
+        trial_offer: offer
+          ? {
+              days: offer.duration_days ?? 0,
+              hours: offer.duration_hours ?? null,
+              label: offer.duration_hours ? `${offer.duration_hours} Jam` : `${offer.duration_days} Hari`,
+            }
+          : null,
         customer,
       });
     }
@@ -585,17 +603,89 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       if (!(await rateLimit(`trial:${ip}`, 3, 3600))) return fail("Terlalu banyak percobaan. Coba lagi nanti.", 429);
       const { data, error } = await supabaseAdmin.rpc("claim_trial", { _customer: me.id, _ip_hash: await pepperHash(`trial-ip:${ip}`) });
       if (error) throw error;
-      const r = data as { ok: boolean; error?: string; days?: number };
+      const r = data as { ok: boolean; error?: string; days?: number; hours?: number | null; label?: string };
       if (!r.ok) {
         const msg: Record<string, string> = {
-          ALREADY_SUBSCRIBED: "Kamu sudah berlangganan resmi.",
+          ALREADY_SUBSCRIBED: "Akses kamu sudah aktif.",
           ALREADY_CLAIMED: "Trial hanya bisa diklaim satu kali per akun.",
-          NO_TRIAL: "Kuota trial sedang habis. Silahkan mulai berlangganan.",
+          NO_TRIAL: "Kuota trial sedang habis. Silakan mulai berlangganan.",
           DEVICE_USED: "Trial sudah pernah diklaim dari jaringan/perangkat ini.",
         };
         return json({ ok: false, error: r.error, message: msg[r.error || ""] || "Trial tidak tersedia." }, 400);
       }
-      return json({ ok: true, days: r.days, reseller: await resellerStatus(me.id) });
+      return json({
+        ok: true,
+        days: r.days ?? 0,
+        hours: r.hours ?? null,
+        label: r.label || (r.hours ? `${r.hours} Jam` : `${r.days ?? 1} Hari`),
+        reseller: await resellerStatus(me.id),
+      });
+    }
+
+    if (action === "create_free_account") {
+      if (maint?.enabled) return fail("Website sedang maintenance.");
+      const p = z.object({ product_id: z.string().uuid() }).safeParse(body);
+      if (!p.success) return fail("Aplikasi tidak valid.");
+      const orderCode = `GEN-${Date.now().toString(36).toUpperCase()}-${randomChars(5)}`;
+      const { data: dispensed, error } = await (supabaseAdmin as any).rpc("dispense_free_account", {
+        _customer: me.id,
+        _product: p.data.product_id,
+        _order_code: orderCode,
+      });
+      if (error) {
+        const m = String(error.message);
+        if (m.includes("NOT_RESELLER")) return json({ ok: false, error: "NOT_RESELLER" }, 403);
+        if (m.includes("OUT_OF_STOCK")) {
+          return json(
+            {
+              ok: false,
+              error: "PROCESSING",
+              message: "Akun sedang diproses oleh sistem. Silakan coba kembali beberapa saat lagi.",
+            },
+            200,
+          );
+        }
+        if (m.includes("PRODUCT_NOT_FOUND")) return fail("Layanan tidak tersedia.", 404);
+        throw error;
+      }
+      const d = dispensed as {
+        order_id: string;
+        library_item_id: string;
+        product_stock_id: string;
+        order_code: string;
+        product_name: string;
+        duration: string;
+        logo: string;
+      };
+      const { data: s } = await supabaseAdmin
+        .from("product_stock")
+        .select("stock_type, email_or_username, enc_password, enc_cookies, enc_link, notes")
+        .eq("id", d.product_stock_id)
+        .single();
+      return json({
+        ok: true,
+        item: {
+          id: d.library_item_id,
+          type: "product",
+          name: d.product_name,
+          duration: d.duration,
+          logo: d.logo,
+          date: new Date().toISOString(),
+          order_code: d.order_code,
+          status: "paid",
+          quantity: 1,
+        },
+        detail: {
+          kind: "stock",
+          stock_type: s?.stock_type,
+          email: s?.email_or_username || null,
+          password: await decryptText(s?.enc_password),
+          cookies: await decryptText(s?.enc_cookies),
+          link: await decryptText(s?.enc_link),
+          notes: s?.notes || "",
+        },
+        library: await library(me.id),
+      });
     }
 
     if (action === "create_order") {

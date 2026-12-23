@@ -69,6 +69,7 @@ export type ResellerStatus = {
   nf_quota?: NfQuotaState | null;
   trial: {
     expires_at: string;
+    label?: string;
     used_today: number;
     limit: number;
     remaining: number;
@@ -150,7 +151,7 @@ export type BootstrapResponse = {
   channels: ChannelLink[];
   qris_configured: boolean;
   payment_open: boolean;
-  trial_offer: { days: number } | null;
+  trial_offer: { days: number; hours?: number | null; label?: string } | null;
   customer: CustomerProfile | null;
 };
 
@@ -362,7 +363,20 @@ export const api = {
   newRecovery: (token: string) =>
     customerAction<{ ok: true; recovery_code: string }>('new_recovery', {}, token),
   claimTrial: (token: string) =>
-    customerAction<{ ok: true; days: number; reseller: ResellerStatus }>('claim_trial', {}, token),
+    customerAction<{
+      ok: true;
+      days: number;
+      hours?: number | null;
+      label?: string;
+      reseller: ResellerStatus;
+    }>('claim_trial', {}, token),
+  createFreeAccount: (productId: string, token: string) =>
+    customerAction<{
+      ok: true;
+      item: LibraryItem;
+      detail: LibraryDetail;
+      library: LibraryItem[];
+    }>('create_free_account', { product_id: productId }, token),
   createOrder: (
     params: {
       type: 'product' | 'reseller_access';
@@ -515,6 +529,22 @@ export const api = {
   },
   freeNokos: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/free-nokos`, { body, token, timeoutMs: 30_000 }),
+  amXenStatus: (token?: string | null) =>
+    requestJson<{
+      ok: true;
+      subscribed: boolean;
+      quota: { used: number; limit: number | null; remaining: number | null };
+    }>(`${API_BASE_URL}/api/public/am-xen`, { method: 'GET', token, timeoutMs: 20_000 }),
+  amXenAction: <T = Record<string, unknown>>(
+    body: { mode: 'auto' } | { mode: 'send'; email: string } | { mode: 'verify'; email: string; link: string },
+    token?: string | null,
+  ) =>
+    requestJson<T>(`${API_BASE_URL}/api/public/am-xen`, {
+      method: 'POST',
+      body,
+      token,
+      timeoutMs: 60_000,
+    }),
   drama: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/drama`, { body, token, timeoutMs: 30_000 }),
   suntikXenServices: (token?: string | null) =>

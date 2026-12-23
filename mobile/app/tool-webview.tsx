@@ -11,6 +11,7 @@ const ALLOWED_TOOL_PATHS: Record<string, string> = {
   'temp-mail': '/tools/temp-mail',
   emailqu: '/tools/emailqu',
   'nf-xen': '/tools/nf-xen',
+  'am-xen': '/tools/am-xen',
   'nf-auto-gen': '/tools/nf-auto-gen',
   'cookie-convert-v2': '/tools/cookie-convert-v2',
 };

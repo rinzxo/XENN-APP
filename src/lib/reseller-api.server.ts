@@ -27,9 +27,8 @@ export async function membershipState(customerId: string, feature?: Feature, cap
   }
   const { data } = await supabaseAdmin
     .from("reseller_memberships")
-    .select("status, expires_at, duration_days, source")
+    .select("status, expires_at, duration_days, source, plan_name_snapshot")
     .eq("customer_id", customerId)
-    .neq("source", "trial")
     .order("created_at", { ascending: false });
   const now = new Date();
   return resellerGate(currentPaidMembership(data ?? [], now), now, cap);
@@ -82,9 +81,8 @@ export async function getNfQuotaState(
 export async function reserveNfQuota(customerId: string): Promise<{ ok: boolean } & NfQuotaState> {
   const { data } = await supabaseAdmin
     .from("reseller_memberships")
-    .select("status, expires_at, duration_days, source")
+    .select("status, expires_at, duration_days, source, plan_name_snapshot")
     .eq("customer_id", customerId)
-    .neq("source", "trial")
     .order("created_at", { ascending: false });
   const now = new Date();
   const m = currentPaidMembership(data ?? [], now);

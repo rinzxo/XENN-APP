@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="hbog" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2D0C6B"/>
+      <stop offset="1" stop-color="#7B2FF7"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#hbog)"/>
+  <text x="32" y="31" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,-apple-system,sans-serif" font-weight="900" font-size="16" letter-spacing="0.5">HBO</text>
+  <text x="32" y="47" text-anchor="middle" fill="#D8B4FE" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="13" letter-spacing="1.5">MAX</text>
+</svg>

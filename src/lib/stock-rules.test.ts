@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBulkStockLinks, sortCatalogByStock, stockItemsSchema, stockLinkSchema, stockTypeSchema } from "./stock-rules";
+import { parseBulkStockCookies, parseBulkStockLinks, sortCatalogByStock, stockItemsSchema, stockLinkSchema, stockTypeSchema } from "./stock-rules";
 
 describe("stok link", () => {
   it("menerima Email Password, Cookies, dan Link", () => {
@@ -19,6 +19,14 @@ describe("stok bulk", () => {
     expect(stockItemsSchema.parse(items)).toEqual([
       { link: "https://example.com/akses-1" },
       { link: "https://example.com/akses-2?id=2" },
+    ]);
+  });
+  it("membaca bulk cookies satu per baris maupun blok multi-baris dipisah ---", () => {
+    expect(parseBulkStockCookies("a=1; b=2\n\nc=3; d=4\n")).toEqual(["a=1; b=2", "c=3; d=4"]);
+    const multi = '[\n  {"name":"a","value":"1"}\n]\n---\n[\n  {"name":"b","value":"2"}\n]\n';
+    expect(parseBulkStockCookies(multi)).toEqual([
+      '[\n  {"name":"a","value":"1"}\n]',
+      '[\n  {"name":"b","value":"2"}\n]',
     ]);
   });
   it("menerima lebih dari 200 stok sampai batas 1.000", () => {

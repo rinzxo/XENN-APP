@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import * as A from "@/lib/admin.functions";
 import { featureNames, featureSchema, type Feature } from "@/lib/feature-rules";
-import { parseBulkStockLinks, stockLinkSchema } from "@/lib/stock-rules";
+import { parseBulkStockCookies, parseBulkStockLinks, stockLinkSchema } from "@/lib/stock-rules";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { copy, Empty, errMsg, fmt, ImageInput, Loading, Modal, PageHeader, Pill, rupiah, Spin, statusPill } from "./kit";
@@ -194,7 +194,7 @@ export function Catalog() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
-    if (!form.price || form.price <= 0) { toast.error("Harga harus angka positif."); return; }
+    if (form.price < 0 || Number.isNaN(form.price)) { toast.error("Harga tidak boleh negatif."); return; }
     setBusy(true);
     const r = await run(save({ data: form }), "Katalog berhasil disimpan");
     setBusy(false);
@@ -219,7 +219,7 @@ export function Catalog() {
                 {p.is_active ? <Pill t="green">AKTIF</Pill> : <Pill t="gray">NONAKTIF</Pill>}
               </div>
               <p className="line-clamp-2 text-[11px] text-muted-foreground">{p.description || "Tanpa deskripsi"}</p>
-              <div className="flex justify-between text-xs"><span className="font-bold">{rupiah(p.price)}</span><span className="text-muted-foreground">{p.stock.available} stok tersedia</span></div>
+              <div className="flex justify-between text-xs"><span className="font-bold">{p.price === 0 ? "GRATIS (Auto Create)" : rupiah(p.price)}</span><span className="text-muted-foreground">{p.stock.available} stok tersedia</span></div>
               <div className="text-[10px] text-muted-foreground">Dibuat {fmt(p.created_at)}</div>
               <div className="flex gap-2">
                 <button className="x-btn-ghost flex-1" onClick={() => setForm({ id: p.id, name: p.name, description: p.description, package_label: p.package_label, duration_label: p.duration_label, logo_url: p.logo_url, accent_color: p.accent_color, price: p.price, is_active: p.is_active, display_order: p.display_order })}>Edit</button>
@@ -246,7 +246,7 @@ export function Catalog() {
             </div>
             <div><label className="x-label">Deskripsi</label><textarea className="x-input" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
             <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2"><label className="x-label">Harga Jual (Rp)</label><input required type="number" min={1} className="x-input" value={form.price || ""} onChange={(e) => setForm({ ...form, price: Math.round(Number(e.target.value)) })} /></div>
+              <div className="col-span-2"><label className="x-label">Harga (Rp, isi 0 untuk Gratis / Auto Create)</label><input required type="number" min={0} className="x-input" value={form.price} onChange={(e) => setForm({ ...form, price: Math.max(0, Math.round(Number(e.target.value) || 0)) })} /></div>
               <div><label className="x-label">Warna Aksen</label><input type="color" className="x-input h-[38px] p-1" value={form.accent_color} onChange={(e) => setForm({ ...form, accent_color: e.target.value.toUpperCase() })} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -272,6 +272,7 @@ export function StockAdd() {
   const [one, setOne] = useState({ email: "", password: "", cookies: "", link: "", label: "", notes: "" });
   const [bulkText, setBulkText] = useState("");
   const [bulkLinkText, setBulkLinkText] = useState("");
+  const [bulkCookiesText, setBulkCookiesText] = useState("");
   const [busy, setBusy] = useState(false);
   const p = products?.find((x) => x.id === pid);
 
@@ -279,8 +280,10 @@ export function StockAdd() {
     e.preventDefault();
     if (!pid) { toast.error("Pilih katalog aplikasi dulu."); return; }
     let items: { email?: string; password?: string; cookies?: string; link?: string; label?: string; notes?: string }[];
-    if (!bulk || type === "cookies") items = [one];
-    else if (type === "link") {
+    if (!bulk) items = [one];
+    else if (type === "cookies") {
+      items = parseBulkStockCookies(bulkCookiesText).map((cookies) => ({ cookies }));
+    } else if (type === "link") {
       items = parseBulkStockLinks(bulkLinkText).map((link) => ({ link }));
       const bad = items.filter((x) => !stockLinkSchema.safeParse(x.link).success);
       if (bad.length) { toast.error(`${bad.length} baris bukan link HTTPS yang valid.`); return; }
@@ -302,6 +305,7 @@ export function StockAdd() {
       setOne({ email: "", password: "", cookies: "", link: "", label: "", notes: "" });
       setBulkText("");
       setBulkLinkText("");
+      setBulkCookiesText("");
       reload();
     }
   };
@@ -322,13 +326,17 @@ export function StockAdd() {
                 <button type="button" onClick={() => setType("link")} className={type === "link" ? "x-btn-primary" : "x-btn-ghost"}>C. Link</button>
               </div>
             </div>
-            {type !== "cookies" && (
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setBulk(false)} className={!bulk ? "x-btn-primary" : "x-btn-ghost"}>Satu Stok</button>
-                <button type="button" onClick={() => setBulk(true)} className={bulk ? "x-btn-primary" : "x-btn-ghost"}>Bulk (banyak sekaligus)</button>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setBulk(false)} className={!bulk ? "x-btn-primary" : "x-btn-ghost"}>Satu Stok</button>
+              <button type="button" onClick={() => setBulk(true)} className={bulk ? "x-btn-primary" : "x-btn-ghost"}>Bulk (banyak sekaligus)</button>
+            </div>
+            {bulk && type === "cookies" ? (
+              <div>
+                <label className="x-label">Bulk Cookies — 1 cookie per baris, atau pisahkan blok multi-baris dengan baris --- (maksimal 1.000)</label>
+                <textarea required className="x-input font-mono" rows={12} value={bulkCookiesText} onChange={(e) => setBulkCookiesText(e.target.value)} placeholder={"cookie_akun_1=abc; session=xyz\ncookie_akun_2=def; session=uvw\n\nAtau untuk JSON multi-baris:\n[{\"name\":\"a\",\"value\":\"1\"}]\n---\n[{\"name\":\"b\",\"value\":\"2\"}]"} spellCheck={false} />
+                <p className="mt-1 text-[10px] text-muted-foreground">{parseBulkStockCookies(bulkCookiesText).length.toLocaleString("id-ID")} stok cookies terdeteksi</p>
               </div>
-            )}
-            {bulk && type === "link" ? (
+            ) : bulk && type === "link" ? (
               <div>
                 <label className="x-label">Satu link HTTPS per baris (maksimal 1.000)</label>
                 <textarea required className="x-input font-mono" rows={12} value={bulkLinkText} onChange={(e) => setBulkLinkText(e.target.value)} placeholder={"https://example.com/akses-1\nhttps://example.com/akses-2\nhttps://example.com/akses-3"} spellCheck={false} />
@@ -695,24 +703,40 @@ export function Codes() {
   const toggle = useServerFn(A.toggleTrial);
   const delTrial = useServerFn(A.deleteTrial);
   const { data: trials, error, reload } = useLoad(() => listFn(), []);
-  const [form, setForm] = useState({ duration_days: 3, max_claims: 10, note: "" });
+  const [unit, setUnit] = useState<"hours" | "days">("hours");
+  const [amount, setAmount] = useState(2);
+  const [maxClaims, setMaxClaims] = useState(50);
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div className="space-y-6">
-      <PageHeader title="Create Trial Akses" desc="User trial hanya bisa membeli maksimal 10 akun Alight Motion per hari (reset jam 00.00 WIB) dan tidak bisa membuka fitur langganan. Satu akun dan satu jaringan hanya bisa klaim sekali." />
+      <PageHeader title="Create Trial Akses" desc="Buat campaign Trial (bisa dalam Jam mis. 2 Jam atau Hari) untuk berapa orang. User yang klaim Trial bisa mengakses SEMUA fitur Auto Create selama masa trial aktif." />
       <GiftSubscription />
-      <form className="x-card grid gap-3 sm:grid-cols-3" onSubmit={async (e) => {
+      <form className="x-card grid gap-3 sm:grid-cols-4" onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        const r = await run(create({ data: form }), "Trial berhasil dibuat");
+        const payload = unit === "hours"
+          ? { duration_hours: Math.max(1, amount), duration_days: 0, max_claims: maxClaims, note }
+          : { duration_hours: null, duration_days: Math.max(1, amount), max_claims: maxClaims, note };
+        const r = await run(create({ data: payload }), "Trial berhasil dibuat");
         setBusy(false);
         if (r) reload();
       }}>
-        <div><label className="x-label">Durasi Trial (hari)</label><input required type="number" min={1} max={365} className="x-input" value={form.duration_days} onChange={(e) => setForm({ ...form, duration_days: Math.round(Number(e.target.value)) || 1 })} /></div>
-        <div><label className="x-label">Untuk Berapa Orang</label><input required type="number" min={1} className="x-input" value={form.max_claims} onChange={(e) => setForm({ ...form, max_claims: Math.round(Number(e.target.value)) || 1 })} /></div>
-        <div><label className="x-label">Catatan (opsional)</label><input className="x-input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-        <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Membuat Trial...</> : "Create Trial"}</button>
+        <div>
+          <label className="x-label">Satuan Durasi</label>
+          <select className="x-input" value={unit} onChange={(e) => setUnit(e.target.value as "hours" | "days")}>
+            <option value="hours">Jam (contoh: 2 Jam)</option>
+            <option value="days">Hari (contoh: 3 Hari)</option>
+          </select>
+        </div>
+        <div>
+          <label className="x-label">Durasi ({unit === "hours" ? "Jam" : "Hari"})</label>
+          <input required type="number" min={1} max={unit === "hours" ? 720 : 365} className="x-input" value={amount} onChange={(e) => setAmount(Math.round(Number(e.target.value)) || 1)} />
+        </div>
+        <div><label className="x-label">Untuk Berapa Orang</label><input required type="number" min={1} className="x-input" value={maxClaims} onChange={(e) => setMaxClaims(Math.round(Number(e.target.value)) || 1)} /></div>
+        <div><label className="x-label">Catatan (opsional)</label><input className="x-input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        <button disabled={busy} className="x-btn-primary sm:col-span-4">{busy ? <><Spin /> Membuat Trial...</> : `Create Trial ${amount} ${unit === "hours" ? "Jam" : "Hari"} (${maxClaims} Orang)`}</button>
       </form>
       {error && <ErrorBox msg={error} onRetry={reload} />}
       {!trials && !error ? <Loading /> : !trials?.length ? (!error && <Empty text="Belum ada trial." />) : (
@@ -720,9 +744,9 @@ export function Codes() {
           <table className="x-table">
             <thead><tr><th>Durasi</th><th>Kuota</th><th>Status</th><th>Dibuat</th><th>Catatan</th><th></th></tr></thead>
             <tbody>
-              {trials.map((t) => (
+              {trials.map((t: any) => (
                 <tr key={t.id}>
-                  <td className="font-semibold">{t.duration_days} Hari</td>
+                  <td className="font-semibold">{t.duration_hours ? `${t.duration_hours} Jam` : `${t.duration_days} Hari`}</td>
                   <td>{t.claimed_count} / {t.max_claims} orang</td>
                   <td>{!t.is_active ? <Pill t="gray">NONAKTIF</Pill> : t.claimed_count >= t.max_claims ? <Pill t="gray">PENUH</Pill> : <Pill t="green">AKTIF</Pill>}</td>
                   <td>{fmt(t.created_at)}</td>

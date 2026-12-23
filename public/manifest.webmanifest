@@ -1,7 +1,8 @@
 {
-  "name": "XENSYISME — Premium Digital Experience",
+  "name": "XENSYISME — Auto Create App Prem",
   "short_name": "Xensyisme",
-  "description": "Pusat premium aplikasi digital.",
+  "description": "Buat App Prem Sepuasnya Dan Sebebasnya.",
+  "publisher": "RINZ GROUP CO.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

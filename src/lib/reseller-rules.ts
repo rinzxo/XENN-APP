@@ -3,6 +3,8 @@ export type MembershipRow = {
   expires_at: string | null;
   duration_days?: number | null;
   source?: string | null;
+  plan_name_snapshot?: string | null;
+  price?: number | null;
 } | null;
 export type MembershipCapability = "auto_create" | "methods" | "gift_passes";
 export type PlanCapabilities = {
@@ -16,10 +18,10 @@ export type Gate =
   | { allowed: false; code: "NOT_RESELLER" | "RESELLER_EXPIRED" | "PLAN_UPGRADE_REQUIRED"; message: string };
 
 export const EXPIRED_MESSAGE = "Masa langganan habis, silahkan berlangganan lagi.";
-export const NOT_RESELLER_MESSAGE = "Fitur ini hanya untuk langganan resmi. Silahkan mulai berlangganan.";
-export const AUTO_CREATE_UPGRADE_MESSAGE = "Fitur Auto Create hanya untuk langganan aktif.";
-export const METHODS_UPGRADE_MESSAGE = "Fitur Method hanya tersedia untuk langganan 1 Tahun atau Lifetime.";
-export const GIFT_PASSES_UPGRADE_MESSAGE = "Fitur Gift Langganan 7 Hari hanya tersedia untuk paket 1 Tahun atau Lifetime.";
+export const NOT_RESELLER_MESSAGE = "Semua fitur terkunci. Klaim Trial atau berlangganan untuk mulai membuat akun premium.";
+export const AUTO_CREATE_UPGRADE_MESSAGE = "Fitur Auto Create hanya untuk member berlangganan atau Trial aktif.";
+export const METHODS_UPGRADE_MESSAGE = "Fitur Method Eksklusif hanya tersedia untuk paket Lifetime VIP (Rp300.000) atau Trial aktif.";
+export const GIFT_PASSES_UPGRADE_MESSAGE = "Bonus 3 Link Gift hanya tersedia untuk paket Lifetime VIP (Rp300.000).";
 export const TOPUP_MIN = 1000;
 export const TOPUP_MAX = 1_000_000;
 
@@ -34,13 +36,34 @@ export function nfQuotaExceededMessage(limit: number | null): string {
 }
 
 /**
- * Capability tiers by plan duration (applies equally to paid orders, 7-day gift_pass, and admin gift via ID):
- * - < 30 days (e.g. 7-day Gift Pass or 10-day plan/gift): all catalog & tools, Auto Create Netflix 10x/day, no Method, no Gift Pass
- * - 30..364 days (e.g. 30-day plan/gift): all catalog & tools, Auto Create Netflix 50x/day, no Method, no Gift Pass
- * - >= 365 days or null (1 year / Lifetime / Admin Lifetime): all catalog & tools, Auto Create unlimited, Method included, 3x 7-day Gift Pass links
+ * Capability tiers:
+ * - Trial (active): full access to all Auto Create tools + Method during trial window (no bonus gift links)
+ * - Owner: full VIP access + 3 gift links
+ * - Lifetime VIP (Rp300.000): full Auto Create + Method + 3 gift links
+ * - Lifetime Basic (Rp150.000): full Auto Create, no Method, no gift links
  */
-export function planCapabilities(durationDays: number | null | undefined, _source?: string | null): PlanCapabilities {
-  if (durationDays === null || durationDays === undefined || durationDays >= 365) {
+export function planCapabilities(
+  durationDays: number | null | undefined,
+  source?: string | null,
+  planName?: string | null,
+  price?: number | null,
+): PlanCapabilities {
+  if (source === "trial") {
+    return { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 0 };
+  }
+  if (source === "owner") {
+    return { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: YEARLY_GIFT_PASS_COUNT };
+  }
+  const hasVipPrice = typeof price === "number" && price >= 300_000;
+  const hasBasicPrice = typeof price === "number" && price > 0 && price < 300_000;
+  const name = (planName || "").trim();
+  const isVipName = /vip|full|bonus|method|admin/i.test(name);
+  const isBasicName = Boolean(name) && !isVipName && /^lifetime(\s+basic|\s+standar)?$/i.test(name);
+
+  if (hasBasicPrice || isBasicName) {
+    return { auto_create: true, nf_daily_limit: null, methods: false, gift_passes: 0 };
+  }
+  if (hasVipPrice || isVipName || durationDays === null || durationDays === undefined || durationDays >= 365) {
     return {
       auto_create: true,
       nf_daily_limit: null,
@@ -72,7 +95,7 @@ export function resellerGate(m: MembershipRow, now: Date, cap?: MembershipCapabi
     return { allowed: false, code: "RESELLER_EXPIRED", message: EXPIRED_MESSAGE };
   }
   if (cap) {
-    const caps = planCapabilities(m.duration_days, m.source);
+    const caps = planCapabilities(m.duration_days, m.source, m.plan_name_snapshot, m.price);
     if (cap === "auto_create" && !caps.auto_create) {
       return { allowed: false, code: "PLAN_UPGRADE_REQUIRED", message: AUTO_CREATE_UPGRADE_MESSAGE };
     }
@@ -90,7 +113,7 @@ export function membershipCapabilities(m: MembershipRow, now: Date): PlanCapabil
   if (!resellerGate(m, now).allowed || !m) {
     return { auto_create: false, nf_daily_limit: 0, methods: false, gift_passes: 0 };
   }
-  return planCapabilities(m.duration_days, m.source);
+  return planCapabilities(m.duration_days, m.source, m.plan_name_snapshot, m.price);
 }
 
 /** An expired payment source must not hide another active paid entitlement. */

@@ -42,7 +42,9 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "build:web": "expo export --platform web"
+    "build:web": "expo export --platform web",
+    "ota:android": "node scripts/publish-ota.mjs android",
+    "ota:ios": "node scripts/publish-ota.mjs ios"
   },
   "private": true
 }

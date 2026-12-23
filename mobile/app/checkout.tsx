@@ -52,6 +52,13 @@ export default function CheckoutScreen() {
         Alert.alert('Berhasil', t('paidSuccess'), [
           { text: 'Buka Library', onPress: () => router.replace('/(tabs)/library') },
         ]);
+      } else if (res.status === 'paid_no_stock') {
+        handled.current = true;
+        Alert.alert(
+          'Lagi Diproses',
+          'Pesanan kamu sudah masuk dan akun sedang diproses oleh sistem. Silakan cek Library beberapa saat lagi.',
+          [{ text: 'Oke', onPress: () => router.replace('/(tabs)/library') }],
+        );
       } else if (res.status === 'expired' || res.status === 'failed' || res.status === 'cancelled') {
         handled.current = true;
         Alert.alert('Kedaluwarsa', t('orderExpired'), [
