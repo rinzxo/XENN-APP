@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import fs from "node:fs";
+import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,12 +55,17 @@ const appJson = JSON.parse(fs.readFileSync(path.join(mobileDir, "app.json"), "ut
 const runtimeVersion = String(appJson.expo?.version || "1.0.0").trim();
 const outDir = path.join(mobileDir, "dist-ota");
 
-console.log(`[OTA] Exporting ${platform} bundle (runtimeVersion ${runtimeVersion})...`);
-fs.rmSync(outDir, { recursive: true, force: true });
-execSync(`npx expo export --platform ${platform} --output-dir dist-ota`, {
-  cwd: mobileDir,
-  stdio: "inherit",
-});
+const skipExport = process.argv.includes("--skip-export");
+if (!skipExport || !fs.existsSync(path.join(outDir, "metadata.json"))) {
+  console.log(`[OTA] Exporting ${platform} bundle (runtimeVersion ${runtimeVersion})...`);
+  fs.rmSync(outDir, { recursive: true, force: true });
+  execSync(`npx expo export --platform ${platform} --output-dir dist-ota`, {
+    cwd: mobileDir,
+    stdio: "inherit",
+  });
+} else {
+  console.log(`[OTA] Reusing existing dist-ota (runtimeVersion ${runtimeVersion})...`);
+}
 
 const metaPath = path.join(outDir, "metadata.json");
 if (!fs.existsSync(metaPath)) {
@@ -162,17 +168,54 @@ function presignPut(key, contentType, contentLength) {
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
-async function uploadToR2(key, buf, contentType) {
-  const url = presignPut(key, contentType, buf.length);
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: { "content-type": contentType, "content-length": String(buf.length) },
-    body: buf,
+function putHttpsIPv4(urlStr, buf, contentType) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const req = https.request(
+      {
+        hostname: u.hostname,
+        port: 443,
+        path: `${u.pathname}${u.search}`,
+        method: "PUT",
+        family: 4,
+        timeout: 60_000,
+        headers: {
+          "content-type": contentType,
+          "content-length": String(buf.length),
+        },
+      },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          if (body.length < 400) body += chunk;
+        });
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("PUT timeout 60s")));
+    req.on("error", reject);
+    req.end(buf);
   });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    throw new Error(`Upload gagal (${res.status}) untuk ${key}: ${txt.slice(0, 200)}`);
+}
+
+async function uploadToR2(key, buf, contentType) {
+  let lastErr;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const url = presignPut(key, contentType, buf.length);
+      const res = await putHttpsIPv4(url, buf, contentType);
+      if (res.status >= 200 && res.status < 300) return;
+      lastErr = new Error(`Upload gagal (${res.status}) untuk ${key}: ${res.body.slice(0, 200)}`);
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) throw lastErr;
+    } catch (err) {
+      lastErr = err;
+    }
+    if (attempt < 4) {
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
   }
+  throw lastErr;
 }
 
 const releaseId = crypto.randomUUID();

@@ -1,10 +1,10 @@
 import { ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/lib/auth';
-import { resolveMediaUrl } from '@/lib/config';
 import { openSubscriptionGate } from '@/lib/gate-store';
 import { useThemeColors } from '@/lib/theme';
+import { AppBrandIcon } from '@/components/AppBrandIcon';
 import { PhoneSmsIcon, SparklesIcon, SyringeIcon } from '@/components/StoreIcons';
 
 type AutoItem = {
@@ -23,12 +23,7 @@ const ITEMS: AutoItem[] = [
     id: 'nf-xen',
     title: 'Netflix (NF XEN)',
     desc: 'Create link PC, Android, dan TV (hCaptcha manual in-app).',
-    icon: (
-      <Image
-        source={{ uri: resolveMediaUrl('/logos/apps/netflix.svg')! }}
-        style={{ width: 28, height: 28, borderRadius: 6 }}
-      />
-    ),
+    icon: <AppBrandIcon name="Netflix" size={30} />,
     action: (router) =>
       router.push({ pathname: '/tool-webview', params: { tool: 'nf-xen', title: 'Netflix (NF XEN)' } } as never),
   },
@@ -37,12 +32,7 @@ const ITEMS: AutoItem[] = [
     allowFree: false,
     title: 'Alight Motion (AM XEN)',
     desc: 'Auto Create akun Alight Motion Pro instan.',
-    icon: (
-      <Image
-        source={{ uri: resolveMediaUrl('/logos/apps/alight-motion.svg')! }}
-        style={{ width: 28, height: 28, borderRadius: 6 }}
-      />
-    ),
+    icon: <AppBrandIcon name="Alight Motion" size={30} />,
     action: (router) => router.push('/tool-am-xen' as never),
   },
   {

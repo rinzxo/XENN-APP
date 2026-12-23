@@ -24,6 +24,7 @@ import { openSubscriptionGate } from '@/lib/gate-store';
 import { useI18n } from '@/lib/i18n';
 import { showNotice } from '@/lib/notify';
 import { useThemeColors } from '@/lib/theme';
+import { AppBrandIcon } from '@/components/AppBrandIcon';
 import {
   BoltIcon,
   CardIcon,
@@ -517,7 +518,6 @@ export default function HomeScreen() {
           </View>
         }
         renderItem={({ item }) => {
-          const logo = resolveMediaUrl(item.logo_url);
           const ready = item.isAutoTool || item.in_stock;
           const badgeText = item.isAutoTool ? 'OTOMATIS' : item.in_stock ? 'SIAP' : 'Maintenance';
           const footerText = item.isAutoTool
@@ -534,15 +534,7 @@ export default function HomeScreen() {
                 pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               <View style={styles.prodTop}>
-                {logo ? (
-                  <Image source={{ uri: logo }} style={styles.prodLogo} />
-                ) : (
-                  <View style={styles.prodLogoFallback}>
-                    <Text style={{ color: c.silverLight, fontWeight: '800', fontSize: 13 }}>
-                      {item.name.slice(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
+                <AppBrandIcon name={item.name} logoUrl={item.logo_url} size={40} />
                 <View
                   style={[
                     styles.stockBadge,
@@ -665,12 +657,7 @@ export default function HomeScreen() {
             {selected ? (
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  {resolveMediaUrl(selected.logo_url) ? (
-                    <Image
-                      source={{ uri: resolveMediaUrl(selected.logo_url)! }}
-                      style={{ width: 44, height: 44, borderRadius: 12 }}
-                    />
-                  ) : null}
+                  <AppBrandIcon name={selected.name} logoUrl={selected.logo_url} size={44} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.modalTitle}>{selected.name}</Text>
                     <Text style={{ color: '#8A9395', fontSize: 12, marginTop: 2 }}>

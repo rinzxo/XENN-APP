@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,9 +13,9 @@ import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { resolveMediaUrl } from '@/lib/config';
 import { showNotice } from '@/lib/notify';
 import { useThemeColors } from '@/lib/theme';
+import { AppBrandIcon } from '@/components/AppBrandIcon';
 
 type Quota = { used: number; limit: number | null; remaining: number | null };
 
@@ -158,10 +157,7 @@ export default function ToolAmXenScreen() {
       <Stack.Screen options={{ title: 'Alight Motion (AM XEN)' }} />
 
       <View style={styles.headerCard}>
-        <Image
-          source={{ uri: resolveMediaUrl('/logos/apps/alight-motion.svg')! }}
-          style={{ width: 46, height: 46, borderRadius: 12 }}
-        />
+        <AppBrandIcon name="Alight Motion" size={46} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Alight Motion (AM XEN)</Text>
           <Text style={styles.sub}>Auto Create akun Alight Motion Pro instan</Text>
