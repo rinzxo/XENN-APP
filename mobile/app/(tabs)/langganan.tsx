@@ -276,8 +276,8 @@ export default function LanggananScreen() {
 
           <View style={styles.checklist}>
             <CheckRow ok text="Gratis tanpa bayar, sekali klaim per akun" />
-            <CheckRow ok text="Akses SEMUA fitur Auto Create (11 aplikasi, Tools & Method) selama masa trial" />
-            <CheckRow ok={false} text="Tanpa bonus 3 Link Gift (khusus paket Rp300.000)" />
+            <CheckRow ok text="Unlock semua 11 tools Auto Create (limit 10x create/hari, reset 00:00 WIB)" />
+            <CheckRow ok={false} text="Bukan VIP: tanpa Method Eksklusif & tanpa Bonus 3 Link Gift" />
           </View>
 
           <Pressable

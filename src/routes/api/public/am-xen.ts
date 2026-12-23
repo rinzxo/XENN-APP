@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { localCorsPreflight, withLocalCors } from "@/lib/cors.server";
-import { TRIAL_DAILY_LIMIT } from "@/lib/reseller-rules";
+import { nfQuotaExceededMessage } from "@/lib/reseller-rules";
 
 /**
  * Alight Motion Auto Create server proxy (upstream: am.izzxd.my.id / IzzXd).
@@ -69,43 +69,6 @@ const reqSchema = z.discriminatedUnion("mode", [
   }),
 ]);
 
-function todayWibDate(): string {
-  const wib = new Date(Date.now() + 7 * 3600_000);
-  return wib.toISOString().slice(0, 10);
-}
-
-async function getFreeAmQuota(customerId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await (supabaseAdmin as any)
-    .from("am_free_daily_usage")
-    .select("used_count")
-    .eq("customer_id", customerId)
-    .eq("usage_date", todayWibDate())
-    .maybeSingle();
-  const used = Number(data?.used_count ?? 0);
-  return { used, limit: TRIAL_DAILY_LIMIT, remaining: Math.max(0, TRIAL_DAILY_LIMIT - used) };
-}
-
-async function consumeFreeAmQuota(customerId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await (supabaseAdmin as any).rpc("consume_am_free_quota", {
-    _customer: customerId,
-    _limit: TRIAL_DAILY_LIMIT,
-  });
-  if (error || !data) throw error ?? new Error("AM_QUOTA_FAILED");
-  return {
-    ok: Boolean(data.ok),
-    used: Number(data.used ?? 0),
-    limit: TRIAL_DAILY_LIMIT,
-    remaining: Number(data.remaining ?? 0),
-  };
-}
-
-async function refundFreeAmQuota(customerId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await (supabaseAdmin as any).rpc("refund_am_free_quota", { _customer: customerId }).catch(() => {});
-}
-
 export const Route = createFileRoute("/api/public/am-xen")({
   server: {
     handlers: {
@@ -113,7 +76,7 @@ export const Route = createFileRoute("/api/public/am-xen")({
       GET: async ({ request }) => {
         const reply = (body: unknown, status = 200) => withLocalCors(request, Response.json(body, { status }));
         const { getCustomer } = await import("@/lib/customer-api.server");
-        const { membershipState } = await import("@/lib/reseller-api.server");
+        const { getNfQuotaState, membershipState } = await import("@/lib/reseller-api.server");
         const me = await getCustomer(request);
         if (!me) {
           return reply({ ok: false, error: "Sesi tidak ditemukan. Silakan masuk terlebih dahulu." }, 401);
@@ -123,13 +86,14 @@ export const Route = createFileRoute("/api/public/am-xen")({
           const status = gate.code === "FEATURE_MAINTENANCE" ? 503 : 403;
           return reply({ ok: false, error: gate.message }, status);
         }
-        return reply({ ok: true, subscribed: true, quota: { used: 0, limit: null, remaining: null } });
+        const quota = await getNfQuotaState(me.id).catch(() => ({ used: 0, limit: null, remaining: null }));
+        return reply({ ok: true, subscribed: quota.limit === null, quota });
       },
 
       POST: async ({ request }) => {
         const reply = (body: unknown, status = 200) => withLocalCors(request, Response.json(body, { status }));
         const { getCustomer } = await import("@/lib/customer-api.server");
-        const { membershipState } = await import("@/lib/reseller-api.server");
+        const { getNfQuotaState, membershipState, refundNfQuota, reserveNfQuota } = await import("@/lib/reseller-api.server");
         const me = await getCustomer(request);
         if (!me) {
           return reply({ ok: false, error: "Sesi tidak ditemukan. Silakan masuk terlebih dahulu." }, 401);
@@ -149,12 +113,27 @@ export const Route = createFileRoute("/api/public/am-xen")({
         }
 
         const input = parsed.data;
-        const consumedFreeQuota = false;
-        const quota: { used: number; limit: number | null; remaining: number | null } = {
+        let consumedQuota = false;
+        let quota: { used: number; limit: number | null; remaining: number | null } = {
           used: 0,
           limit: null,
           remaining: null,
         };
+
+        if (input.mode === "send") {
+          quota = await getNfQuotaState(me.id).catch(() => quota);
+          if (quota.limit !== null && quota.remaining === 0) {
+            return reply({ ok: false, code: "QUOTA_EXCEEDED", error: nfQuotaExceededMessage(quota.limit), quota }, 429);
+          }
+        } else {
+          const reserved = await reserveNfQuota(me.id);
+          quota = { used: reserved.used, limit: reserved.limit, remaining: reserved.remaining };
+          if (!reserved.ok) {
+            return reply({ ok: false, code: "QUOTA_EXCEEDED", error: nfQuotaExceededMessage(reserved.limit), quota }, 429);
+          }
+          consumedQuota = reserved.limit !== null;
+        }
+        const refundIfNeeded = async () => { if (consumedQuota) await refundNfQuota(me.id); };
 
         try {
           if (input.mode === "auto") {
@@ -173,14 +152,14 @@ export const Route = createFileRoute("/api/public/am-xen")({
             } | null;
 
             if (!sendRes.ok || !sendData || sendData.status === false) {
-              if (consumedFreeQuota) await refundFreeAmQuota(me.id);
+              await refundIfNeeded();
               const errMsg = sendData?.error || sendData?.message || "Gagal memulai pembuatan akun Alight Motion. Coba lagi sebentar.";
               return reply({ ok: false, error: String(errMsg).slice(0, 200), quota }, 502);
             }
 
             const magicLink = await waitForAlightLink(email, 12, 1500);
             if (!magicLink) {
-              if (consumedFreeQuota) await refundFreeAmQuota(me.id);
+              await refundIfNeeded();
               return reply(
                 { ok: false, error: "Link verifikasi belum masuk ke inbox. Silakan coba klik ulang.", quota },
                 504,
@@ -205,7 +184,7 @@ export const Route = createFileRoute("/api/public/am-xen")({
             } | null;
 
             if (!verifyRes.ok || !verifyData || verifyData.status === false) {
-              if (consumedFreeQuota) await refundFreeAmQuota(me.id);
+              await refundIfNeeded();
               const errMsg = verifyData?.error || verifyData?.message || "Aktivasi Pro gagal. Silakan coba lagi.";
               return reply({ ok: false, error: String(errMsg).slice(0, 200), quota }, 502);
             }
@@ -271,7 +250,7 @@ export const Route = createFileRoute("/api/public/am-xen")({
           } | null;
 
           if (!res.ok || !data || data.status === false) {
-            if (consumedFreeQuota) await refundFreeAmQuota(me.id);
+            await refundIfNeeded();
             const errMsg = data?.error || data?.message || "Verifikasi atau aktivasi Pro gagal. Pastikan link masih baru.";
             return reply({ ok: false, error: String(errMsg).slice(0, 200), quota }, 502);
           }
@@ -290,7 +269,7 @@ export const Route = createFileRoute("/api/public/am-xen")({
             quota,
           });
         } catch {
-          if (consumedFreeQuota) await refundFreeAmQuota(me.id);
+          await refundIfNeeded();
           return reply(
             { ok: false, error: "Layanan Alight Motion sedang tidak tersedia. Coba lagi sebentar.", quota },
             502,

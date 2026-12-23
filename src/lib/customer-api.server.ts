@@ -635,6 +635,16 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       if (error) {
         const m = String(error.message);
         if (m.includes("NOT_RESELLER")) return json({ ok: false, error: "NOT_RESELLER" }, 403);
+        if (m.includes("TRIAL_LIMIT")) {
+          return json(
+            {
+              ok: false,
+              error: "TRIAL_LIMIT",
+              message: "Kuota create Trial/Gift (10/10) hari ini sudah habis. Reset jam 00:00 WIB, atau berlangganan untuk tanpa batas.",
+            },
+            429,
+          );
+        }
         if (m.includes("OUT_OF_STOCK")) {
           return json(
             {

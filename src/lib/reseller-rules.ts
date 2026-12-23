@@ -20,7 +20,7 @@ export type Gate =
 export const EXPIRED_MESSAGE = "Masa langganan habis, silahkan berlangganan lagi.";
 export const NOT_RESELLER_MESSAGE = "Semua fitur terkunci. Klaim Trial atau berlangganan untuk mulai membuat akun premium.";
 export const AUTO_CREATE_UPGRADE_MESSAGE = "Fitur Auto Create hanya untuk member berlangganan atau Trial aktif.";
-export const METHODS_UPGRADE_MESSAGE = "Fitur Method Eksklusif hanya tersedia untuk paket Lifetime VIP (Rp300.000) atau Trial aktif.";
+export const METHODS_UPGRADE_MESSAGE = "Fitur Method Eksklusif hanya tersedia untuk paket Lifetime VIP (Rp300.000).";
 export const GIFT_PASSES_UPGRADE_MESSAGE = "Bonus 3 Link Gift hanya tersedia untuk paket Lifetime VIP (Rp300.000).";
 export const TOPUP_MIN = 1000;
 export const TOPUP_MAX = 1_000_000;
@@ -32,15 +32,14 @@ export const GIFT_PASS_DURATION_DAYS = 7;
 
 export function nfQuotaExceededMessage(limit: number | null): string {
   const cap = limit ?? NF_DAILY_LIMIT_SHORT;
-  return `Kuota Auto Create Netflix hari ini (${cap}/${cap}) sudah habis. Reset jam 00:00 WIB, atau upgrade ke paket 1 Tahun untuk tanpa batas.`;
+  return `Kuota create Trial/Gift hari ini (${cap}/${cap}) sudah habis. Reset jam 00:00 WIB, atau berlangganan untuk tanpa batas.`;
 }
 
 /**
  * Capability tiers:
- * - Trial (active): full access to all Auto Create tools + Method during trial window (no bonus gift links)
- * - Owner: full VIP access + 3 gift links
- * - Lifetime VIP (Rp300.000): full Auto Create + Method + 3 gift links
- * - Lifetime Basic (Rp150.000): full Auto Create, no Method, no gift links
+ * - Trial & Gift Pass (source = 'trial' | 'gift_pass'): unlock all Auto Create tools with 10x/day shared limit (non-VIP: no Method, no Gift Passes)
+ * - Owner / Lifetime VIP (Rp300.000) / legacy 1-Year+: unlimited Auto Create, Method included, 3x Gift Passes
+ * - Paid non-VIP (existing 10-day, 1-month, Lifetime Basic Rp150.000): unlimited Auto Create, no Method, no Gift Passes
  */
 export function planCapabilities(
   durationDays: number | null | undefined,
@@ -48,8 +47,8 @@ export function planCapabilities(
   planName?: string | null,
   price?: number | null,
 ): PlanCapabilities {
-  if (source === "trial") {
-    return { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 0 };
+  if (source === "trial" || source === "gift_pass") {
+    return { auto_create: true, nf_daily_limit: NF_DAILY_LIMIT_SHORT, methods: false, gift_passes: 0 };
   }
   if (source === "owner") {
     return { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: YEARLY_GIFT_PASS_COUNT };
@@ -71,17 +70,10 @@ export function planCapabilities(
       gift_passes: YEARLY_GIFT_PASS_COUNT,
     };
   }
-  if (durationDays >= 30) {
-    return {
-      auto_create: true,
-      nf_daily_limit: NF_DAILY_LIMIT_MONTHLY,
-      methods: false,
-      gift_passes: 0,
-    };
-  }
+  // Paid plans below VIP (existing 10-day, 1-month, etc.): unlimited create, non-VIP (no Method / Gift Passes)
   return {
     auto_create: true,
-    nf_daily_limit: NF_DAILY_LIMIT_SHORT,
+    nf_daily_limit: null,
     methods: false,
     gift_passes: 0,
   };
@@ -116,11 +108,13 @@ export function membershipCapabilities(m: MembershipRow, now: Date): PlanCapabil
   return planCapabilities(m.duration_days, m.source, m.plan_name_snapshot, m.price);
 }
 
-/** An expired payment source must not hide another active paid entitlement. */
-export function currentPaidMembership<T extends { status: string; expires_at: string | null }>(rows: T[], now: Date): T | null {
+/** An expired payment source or trial/gift must not hide an active paid entitlement. */
+export function currentPaidMembership<T extends { status: string; expires_at: string | null; source?: string | null }>(rows: T[], now: Date): T | null {
   const active = rows.filter((row) => resellerGate(row, now).allowed);
-  const lifetime = active.find((row) => row.expires_at === null);
-  return lifetime ?? active.sort((a, b) => Date.parse(b.expires_at ?? "") - Date.parse(a.expires_at ?? ""))[0] ?? rows[0] ?? null;
+  const paidActive = active.filter((row) => row.source !== "trial" && row.source !== "gift_pass");
+  const pool = paidActive.length ? paidActive : active;
+  const lifetime = pool.find((row) => row.expires_at === null);
+  return lifetime ?? pool.sort((a, b) => Date.parse(b.expires_at ?? "") - Date.parse(a.expires_at ?? ""))[0] ?? rows[0] ?? null;
 }
 
 export const TRIAL_DAILY_LIMIT = 10;

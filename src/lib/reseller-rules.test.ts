@@ -18,54 +18,39 @@ describe("resellerGate", () => {
 });
 
 describe("subscription tier capabilities", () => {
-  it("10-day and 7-day gift plans include Auto Create (10x/day Netflix) without Method or Gift Passes", () => {
-    const m = { status: "active", expires_at: "2026-11-19T00:00:00Z", duration_days: 10 };
-    expect(membershipCapabilities(m, now)).toEqual({
-      auto_create: true,
-      nf_daily_limit: 10,
-      methods: false,
-      gift_passes: 0,
-    });
-    expect(resellerGate(m, now, "auto_create").allowed).toBe(true);
-    expect(resellerGate(m, now, "methods")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
-    expect(resellerGate(m, now, "gift_passes")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
-    expect(planCapabilities(7)).toEqual({ auto_create: true, nf_daily_limit: 10, methods: false, gift_passes: 0 });
+  it("trial and gift_pass unlock all Auto Create tools with 10x/day shared limit and are non-VIP", () => {
+    const trial = { status: "active", expires_at: "2026-11-10T00:00:00Z", duration_days: 0, source: "trial" };
+    const giftPass = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift_pass" };
+    const expected = { auto_create: true, nf_daily_limit: 10, methods: false, gift_passes: 0 };
+    expect(membershipCapabilities(trial, now)).toEqual(expected);
+    expect(membershipCapabilities(giftPass, now)).toEqual(expected);
+    expect(resellerGate(trial, now, "auto_create").allowed).toBe(true);
+    expect(resellerGate(trial, now, "methods")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
+    expect(resellerGate(giftPass, now, "gift_passes")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
   });
 
-  it("1-month plan includes Auto Create (50x/day Netflix) without Method or Gift Passes", () => {
-    const m = { status: "active", expires_at: "2026-12-09T00:00:00Z", duration_days: 30 };
-    expect(membershipCapabilities(m, now)).toEqual({
-      auto_create: true,
-      nf_daily_limit: 50,
-      methods: false,
-      gift_passes: 0,
-    });
-    expect(resellerGate(m, now, "auto_create").allowed).toBe(true);
-    expect(resellerGate(m, now, "methods")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
-    expect(resellerGate(m, now, "gift_passes")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
+  it("existing paid plans below VIP (10-day, 1-month, 150k Lifetime) have unlimited Auto Create without VIP Method/Gifts", () => {
+    const d10 = { status: "active", expires_at: "2026-11-19T00:00:00Z", duration_days: 10, source: "subscription" };
+    const m1 = { status: "active", expires_at: "2026-12-09T00:00:00Z", duration_days: 30, source: "subscription" };
+    const basic150 = { status: "active", expires_at: null, duration_days: null, source: "subscription", plan_name_snapshot: "Lifetime", price: 150000 };
+    const expected = { auto_create: true, nf_daily_limit: null, methods: false, gift_passes: 0 };
+    expect(membershipCapabilities(d10, now)).toEqual(expected);
+    expect(membershipCapabilities(m1, now)).toEqual(expected);
+    expect(membershipCapabilities(basic150, now)).toEqual(expected);
+    expect(resellerGate(d10, now, "auto_create").allowed).toBe(true);
+    expect(resellerGate(d10, now, "methods")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
+    expect(resellerGate(basic150, now, "gift_passes")).toMatchObject({ allowed: false, code: "PLAN_UPGRADE_REQUIRED" });
   });
 
-  it("1-year and lifetime plans include unlimited Auto Create, Method, and 3x 7-day Gift Passes", () => {
+  it("VIP plans (300k Lifetime VIP, 1-year, owner) include unlimited Auto Create, Method, and 3x Gift Passes", () => {
     const yearly = { status: "active", expires_at: "2027-11-09T00:00:00Z", duration_days: 365 };
-    const lifetime = { status: "active", expires_at: null, duration_days: null };
+    const vip = { status: "active", expires_at: null, duration_days: null, source: "subscription", plan_name_snapshot: "Lifetime VIP", price: 300000 };
     const expected = { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3 };
     expect(membershipCapabilities(yearly, now)).toEqual(expected);
-    expect(membershipCapabilities(lifetime, now)).toEqual(expected);
-    expect(resellerGate(yearly, now, "methods").allowed).toBe(true);
-    expect(resellerGate(yearly, now, "gift_passes").allowed).toBe(true);
-    expect(planCapabilities(365)).toEqual(expected);
-  });
-
-  it("gift_pass and admin gift follow the exact capability tier of their gifted duration", () => {
-    const gift10 = { status: "active", expires_at: "2026-11-19T00:00:00Z", duration_days: 10, source: "gift" };
-    const gift30 = { status: "active", expires_at: "2026-12-09T00:00:00Z", duration_days: 30, source: "gift" };
-    const gift365 = { status: "active", expires_at: "2027-11-09T00:00:00Z", duration_days: 365, source: "gift" };
-    const giftPass7 = { status: "active", expires_at: "2026-11-16T00:00:00Z", duration_days: 7, source: "gift_pass" };
-    expect(membershipCapabilities(gift10, now)).toEqual({ auto_create: true, nf_daily_limit: 10, methods: false, gift_passes: 0 });
-    expect(membershipCapabilities(giftPass7, now)).toEqual({ auto_create: true, nf_daily_limit: 10, methods: false, gift_passes: 0 });
-    expect(membershipCapabilities(gift30, now)).toEqual({ auto_create: true, nf_daily_limit: 50, methods: false, gift_passes: 0 });
-    expect(membershipCapabilities(gift365, now)).toEqual({ auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3 });
-    expect(planCapabilities(null, "gift")).toEqual({ auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3 });
+    expect(membershipCapabilities(vip, now)).toEqual(expected);
+    expect(resellerGate(vip, now, "methods").allowed).toBe(true);
+    expect(resellerGate(vip, now, "gift_passes").allowed).toBe(true);
+    expect(planCapabilities(null, "owner")).toEqual(expected);
   });
 });
 

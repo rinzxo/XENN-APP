@@ -56,9 +56,8 @@ export async function getNfQuotaState(
   } else {
     const { data } = await supabaseAdmin
       .from("reseller_memberships")
-      .select("status, expires_at, duration_days, source")
+      .select("status, expires_at, duration_days, source, plan_name_snapshot")
       .eq("customer_id", customerId)
-      .neq("source", "trial")
       .order("created_at", { ascending: false });
     const now = new Date();
     const caps = membershipCapabilities(currentPaidMembership(data ?? [], now), now);
