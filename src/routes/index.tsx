@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import customerHtml from "@/customer/app.html?raw";
 import { renderAppLandingHtml } from "@/lib/app-landing";
+import { isAppPwaHost } from "@/lib/host-routing";
 
 // Serves the App-Only download landing page by default while preserving the full
 // web storefront (src/customer/app.html) behind WEB_STOREFRONT_ENABLED=true.
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/")({
           return Response.redirect(new URL(`/gift/${gift}`, url.origin), 302);
         }
 
-        const webOpen = process.env["WEB_STOREFRONT_ENABLED"] === "true";
+        const webOpen = process.env["WEB_STOREFRONT_ENABLED"] === "true" || isAppPwaHost(request);
         if (webOpen) {
           return new Response(customerHtml, {
             headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" },
