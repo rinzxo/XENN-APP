@@ -2,6 +2,8 @@ import { Image, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { resolveMediaUrl } from '@/lib/config';
 
+const alightMotionLogo = require('../assets/images/alight-motion.png');
+
 type Props = {
   name: string;
   logoUrl?: string | null;
@@ -52,18 +54,11 @@ export function AppBrandIcon({ name, logoUrl, size = 38 }: Props) {
       );
     case 'alight-motion':
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64">
-          <Defs>
-            <LinearGradient id="amg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-              <Stop stopColor="#00E5A0" />
-              <Stop offset="1" stopColor="#00A878" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="64" height="64" rx="16" fill="#0B1F1A" />
-          <Circle cx="32" cy="32" r="20" stroke="url(#amg)" strokeWidth="4.5" fill="none" />
-          <Circle cx="32" cy="32" r="12" stroke="#00E5A0" strokeWidth="3" strokeOpacity="0.7" fill="none" />
-          <Path d="M26 39l6-15 6 15M28.2 34.5h7.6" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        </Svg>
+        <Image
+          source={alightMotionLogo}
+          style={{ width: size, height: size, borderRadius: Math.round(size * 0.25) }}
+          resizeMode="cover"
+        />
       );
     case 'disney-plus':
       return (

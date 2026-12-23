@@ -159,7 +159,7 @@ export function AmXen() {
     <main ref={content} className="bg-background p-4 text-foreground sm:p-6">
       <header className="mb-5 flex items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-3">
-          <img src="/logos/apps/alight-motion.svg" alt="Alight Motion" width={40} height={40} className="size-10 rounded-lg object-cover" />
+          <img src="/logos/apps/alight-motion.png" alt="Alight Motion" width={40} height={40} className="size-10 rounded-lg object-cover" />
           <div>
             <h1 className="text-base font-bold">Alight Motion (AM XEN)</h1>
             <p className="mt-1 text-xs text-muted-foreground">Auto Create akun Alight Motion Pro instan</p>
