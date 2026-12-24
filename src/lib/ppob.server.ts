@@ -4,7 +4,7 @@ import { getCustomer } from './customer-api.server';
 import { payCreate, payStatus } from './kasera.server';
 import { isPaidStatus, isExpiredStatus, isFailedStatus } from './payinaja.server';
 import { md5 } from 'js-md5';
-import { providerCatalogSchema, publicCatalog, createPpobSchema, sellingPrice, products, stableId, needsServer, providerOutcome } from './ppob-rules';
+import { providerCatalogSchema, publicCatalog, createPpobSchema, sellingPrice, products, stableId, needsServer, providerOutcome, isStaleProcessing } from './ppob-rules';
 
 import { assertFeatureOpen } from './feature-maintenance.server';
 import { cached } from './shared-cache.server';
@@ -74,7 +74,40 @@ export async function handlePpob(request: Request) {
       }
       const { data, error } = await supabaseAdmin.from('ppob_orders').select('*').eq('customer_id', customer.id).order('created_at', { ascending: false }).limit(30);
       if (error) throw new Error('Riwayat PPOB belum dapat dimuat.');
-      return Response.json({ ok: true, orders: (data || []).map(safeOrder) }, { headers: { 'cache-control': 'no-store' } });
+      const rows = data || [];
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]!;
+        if (
+          row.payment_status === 'paid' &&
+          !row.refunded_at &&
+          (row.fulfillment_status === 'processing' || row.fulfillment_status === 'sending') &&
+          isStaleProcessing(row.paid_at || row.created_at)
+        ) {
+          let nextStatus: 'failed' | 'success' | 'processing' = 'failed';
+          let voucher: string | null = row.voucher || null;
+          if (row.provider_trx_id) {
+            try {
+              const st = await h2h('cek-status', row.provider_trx_id);
+              if (!st.ref_id || st.ref_id === row.provider_trx_id) {
+                const outcome = providerOutcome(st, false);
+                nextStatus = outcome === 'success' ? 'success' : 'failed';
+                if (st.sn) voucher = st.sn;
+              }
+            } catch {
+              // Provider check failed after 20+ min stuck processing: proceed with auto-refund.
+            }
+          }
+          const { data: updated } = await supabaseAdmin
+            .from('ppob_orders')
+            .update({ fulfillment_status: nextStatus, voucher, updated_at: new Date().toISOString() })
+            .eq('id', row.id)
+            .in('fulfillment_status', ['processing', 'sending'])
+            .select('*')
+            .maybeSingle();
+          if (updated) rows[i] = updated;
+        }
+      }
+      return Response.json({ ok: true, orders: rows.map(safeOrder) }, { headers: { 'cache-control': 'no-store' } });
     }
     if (action === 'create') {
       if (!customer.auth_user_id || !customer.email) return Response.json({ ok: false, error: 'Daftar atau masuk dengan email untuk membeli.' }, { status: 403 });
@@ -129,13 +162,29 @@ export async function handlePpob(request: Request) {
     const { data: current } = await supabaseAdmin.from('ppob_orders').select('*').eq('id', order.id).eq('customer_id', customer.id).single();
     if (!current) throw new Error('Pesanan tidak ditemukan.');
     if (current.provider_trx_id && (current.fulfillment_status === 'processing' || (current.fulfillment_status === 'sending' && Date.now() - Date.parse(current.updated_at) > 30000))) {
-      const status = await h2h('cek-status', current.provider_trx_id);
-      if (!status.ref_id || status.ref_id === current.provider_trx_id) {
-        const fulfillment = providerOutcome(status, false);
-        const { data: updated, error } = await supabaseAdmin.from('ppob_orders').update({ fulfillment_status: fulfillment, voucher: status.sn || null, updated_at: new Date().toISOString() }).eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
-        if (error) throw new Error('Status dan pengembalian saldo sedang diperiksa.');
+      const stale = current.payment_status === 'paid' && !current.refunded_at && isStaleProcessing(current.paid_at || current.created_at);
+      try {
+        const status = await h2h('cek-status', current.provider_trx_id);
+        if (!status.ref_id || status.ref_id === current.provider_trx_id) {
+          let fulfillment = providerOutcome(status, false);
+          if (fulfillment === 'processing' && stale) fulfillment = 'failed';
+          const { data: updated, error } = await supabaseAdmin.from('ppob_orders').update({ fulfillment_status: fulfillment, voucher: status.sn || null, updated_at: new Date().toISOString() }).eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
+          if (error) throw new Error('Status dan pengembalian saldo sedang diperiksa.');
+          if (updated) return Response.json({ ok: true, order: safeOrder(updated) });
+        }
+      } catch (checkErr) {
+        if (!stale) throw checkErr;
+        const { data: updated } = await supabaseAdmin.from('ppob_orders').update({ fulfillment_status: 'failed', updated_at: new Date().toISOString() }).eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
         if (updated) return Response.json({ ok: true, order: safeOrder(updated) });
       }
+    } else if (
+      current.payment_status === 'paid' &&
+      !current.refunded_at &&
+      (current.fulfillment_status === 'processing' || current.fulfillment_status === 'sending') &&
+      isStaleProcessing(current.paid_at || current.created_at)
+    ) {
+      const { data: updated } = await supabaseAdmin.from('ppob_orders').update({ fulfillment_status: 'failed', updated_at: new Date().toISOString() }).eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
+      if (updated) return Response.json({ ok: true, order: safeOrder(updated) });
     }
     return Response.json({ ok: true, order: safeOrder(current) });
   } catch (error) {
@@ -203,13 +252,24 @@ export async function getPpobOrderStatusForApi(customerId: string, idOrCode: str
   const { data: current } = await supabaseAdmin.from('ppob_orders').select('*').eq('id', order.id).eq('customer_id', customerId).single();
   if (!current) return null;
   if (current.provider_trx_id && (current.fulfillment_status === 'processing' || (current.fulfillment_status === 'sending' && Date.now() - Date.parse(current.updated_at) > 30000))) {
-    const status = await h2h('cek-status', current.provider_trx_id);
-    if (!status.ref_id || status.ref_id === current.provider_trx_id) {
-      const fulfillment = providerOutcome(status, false);
-      const { data: updated } = await supabaseAdmin.from('ppob_orders')
-        .update({ fulfillment_status: fulfillment, voucher: status.sn || null, updated_at: new Date().toISOString() })
-        .eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
-      if (updated) return safeOrder(updated);
+    const stale = current.payment_status === 'paid' && !current.refunded_at && isStaleProcessing(current.paid_at || current.created_at);
+    try {
+      const status = await h2h('cek-status', current.provider_trx_id);
+      if (!status.ref_id || status.ref_id === current.provider_trx_id) {
+        let fulfillment = providerOutcome(status, false);
+        if (fulfillment === 'processing' && stale) fulfillment = 'failed';
+        const { data: updated } = await supabaseAdmin.from('ppob_orders')
+          .update({ fulfillment_status: fulfillment, voucher: status.sn || null, updated_at: new Date().toISOString() })
+          .eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
+        if (updated) return safeOrder(updated);
+      }
+    } catch {
+      if (stale) {
+        const { data: updated } = await supabaseAdmin.from('ppob_orders')
+          .update({ fulfillment_status: 'failed', updated_at: new Date().toISOString() })
+          .eq('id', order.id).in('fulfillment_status', ['processing', 'sending']).select('*').maybeSingle();
+        if (updated) return safeOrder(updated);
+      }
     }
   }
   return safeOrder(current);

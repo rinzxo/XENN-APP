@@ -52,6 +52,16 @@ export const createPpobSchema = z.object({
   payment_method: z.enum(['qris', 'balance']).default('qris'), action: z.literal('create'), request_id: z.string().uuid(), game_id: z.number().int().positive(), denom_id: z.number().int().positive(),
   target_id: z.string().trim().min(3).max(80).regex(/^[a-zA-Z0-9@._+\-]+$/), server_id: z.string().max(10).regex(/^[0-9]*$/).default(''),
 });
+/** Auto-refund paid PPOB/Jaspay orders stuck in processing past 20 minutes. */
+export const PROCESSING_STALE_REFUND_MS = 20 * 60 * 1000;
+
+export function isStaleProcessing(startedAt: string | null | undefined, nowMs = Date.now()): boolean {
+  if (!startedAt) return false;
+  const startedMs = Date.parse(startedAt);
+  if (!Number.isFinite(startedMs)) return false;
+  return nowMs - startedMs >= PROCESSING_STALE_REFUND_MS;
+}
+
 /** Only provider-confirmed terminal failures can credit the wallet. */
 export function providerOutcome(result: { status: string; rc?: string | undefined }, submission: boolean): 'failed' | 'success' | 'processing' {
   if (result.status === 'sukses') return 'success';

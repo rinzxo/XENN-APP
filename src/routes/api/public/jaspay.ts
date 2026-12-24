@@ -18,7 +18,10 @@ const orderSchema = z.object({
   expected_total: z.number().nonnegative().optional(),
 });
 
+import { isStaleProcessing } from "@/lib/ppob-rules";
+
 const FAILED_STATUSES = new Set(["failed", "cancelled", "canceled", "refunded", "expired", "error"]);
+const SUCCESS_STATUSES = new Set(["completed", "complete", "success", "succeeded", "done", "delivered", "sukses"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function resolveUnitCost(
@@ -69,7 +72,42 @@ export const Route = createFileRoute("/api/public/jaspay")({
               .eq("customer_id", me.id)
               .order("created_at", { ascending: false })
               .limit(20);
-            return Response.json({ orders: rows ?? [] });
+            const list = rows ?? [];
+            for (const item of list) {
+              const st = (item.status || "").toLowerCase();
+              if (
+                item.payment_status === "paid" &&
+                !item.refunded_at &&
+                !SUCCESS_STATUSES.has(st) &&
+                !FAILED_STATUSES.has(st) &&
+                isStaleProcessing(item.created_at)
+              ) {
+                let resolvedStatus = "failed";
+                if (item.provider_order_id) {
+                  try {
+                    const live = await getJaspayOrder(item.provider_order_id);
+                    const liveSt = typeof live["status"] === "string" ? live["status"].toLowerCase() : "";
+                    if (SUCCESS_STATUSES.has(liveSt)) resolvedStatus = liveSt;
+                  } catch {
+                    // Provider unreachable after 20+ min stuck processing: auto-refund to wallet.
+                  }
+                }
+                if (SUCCESS_STATUSES.has(resolvedStatus)) {
+                  await supabaseAdmin
+                    .from("jaspay_orders")
+                    .update({ status: resolvedStatus, updated_at: new Date().toISOString() })
+                    .eq("id", item.id);
+                  item.status = resolvedStatus;
+                } else {
+                  const { data: refunded } = await supabaseAdmin.rpc("jaspay_refund_order", { _order_id: item.id });
+                  if (refunded) {
+                    item.status = "failed";
+                    item.refunded_at = new Date().toISOString();
+                  }
+                }
+              }
+            }
+            return Response.json({ orders: list });
           }
           if (orderId) {
             const { getCustomer } = await import("@/lib/customer-api.server");
@@ -79,7 +117,7 @@ export const Route = createFileRoute("/api/public/jaspay")({
             const clean = orderId.trim();
             const query = supabaseAdmin
               .from("jaspay_orders")
-              .select("id, idempotency_key, product_key, qty, cost, total, provider_order_id, status, payment_method, payment_status, kasera_id, qr_image, expires_at, order_payload, refunded_at")
+              .select("id, idempotency_key, product_key, qty, cost, total, provider_order_id, status, payment_method, payment_status, kasera_id, qr_image, expires_at, order_payload, refunded_at, created_at")
               .eq("customer_id", me.id);
             const { data: row } = await (UUID_RE.test(clean)
               ? query.eq("id", clean)
@@ -136,24 +174,47 @@ export const Route = createFileRoute("/api/public/jaspay")({
               });
             }
             if (!row.provider_order_id) {
+              let refundedToWallet = Boolean(row.refunded_at);
+              let finalStatus = row.status;
+              if (
+                row.payment_status === "paid" &&
+                !row.refunded_at &&
+                !SUCCESS_STATUSES.has((row.status || "").toLowerCase()) &&
+                isStaleProcessing(row.created_at)
+              ) {
+                const { data: refunded } = await supabaseAdmin.rpc("jaspay_refund_order", { _order_id: row.id });
+                if (refunded) {
+                  refundedToWallet = true;
+                  finalStatus = "failed";
+                }
+              }
               return Response.json({
-                id: row.id, status: row.status, payment_method: row.payment_method,
-                payment_status: row.payment_status, total: row.total, refunded_to_wallet: Boolean(row.refunded_at),
+                id: row.id, status: finalStatus, payment_method: row.payment_method,
+                payment_status: row.payment_status, total: row.total, refunded_to_wallet: refundedToWallet,
               });
             }
             const live = await getJaspayOrder(row.provider_order_id);
             const liveStatus = typeof live["status"] === "string" ? live["status"].toLowerCase() : row.status;
             let refundedToWallet = Boolean(row.refunded_at);
-            if (FAILED_STATUSES.has(liveStatus) && !row.refunded_at) {
+            let finalStatus = liveStatus;
+            const stale =
+              row.payment_status === "paid" &&
+              !row.refunded_at &&
+              !SUCCESS_STATUSES.has(liveStatus) &&
+              isStaleProcessing(row.created_at);
+            if ((FAILED_STATUSES.has(liveStatus) || stale) && !row.refunded_at) {
               const { data: refunded } = await supabaseAdmin.rpc("jaspay_refund_order", { _order_id: row.id });
-              if (refunded) refundedToWallet = true;
+              if (refunded) {
+                refundedToWallet = true;
+                finalStatus = "failed";
+              }
             } else if (liveStatus !== row.status) {
               await supabaseAdmin
                 .from("jaspay_orders")
                 .update({ status: liveStatus, updated_at: new Date().toISOString() })
                 .eq("id", row.id);
             }
-            return Response.json({ ...live, id: row.id, payment_method: row.payment_method, payment_status: row.payment_status, total: row.total, refunded_to_wallet: refundedToWallet });
+            return Response.json({ ...live, id: row.id, status: finalStatus, payment_method: row.payment_method, payment_status: row.payment_status, total: row.total, refunded_to_wallet: refundedToWallet });
           }
           const data = await listJaspayProducts();
           return Response.json(data);
