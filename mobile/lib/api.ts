@@ -327,6 +327,15 @@ export async function customerAction<T>(
   });
 }
 
+export type ClaudeReffItem = {
+  id: string;
+  url: string;
+  source: string;
+  note?: string;
+  found_at: string;
+  created_at: string;
+};
+
 export const api = {
   bootstrap: (token?: string | null) => customerAction<BootstrapResponse>('bootstrap', {}, token),
   restockFeed: () =>
@@ -545,6 +554,11 @@ export const api = {
       token,
       timeoutMs: 60_000,
     }),
+  claudeReff: (token?: string | null, method: 'GET' | 'POST' = 'GET') =>
+    requestJson<{ ok: true; watching: boolean; checked_at: string; links: ClaudeReffItem[] }>(
+      `${API_BASE_URL}/api/public/claude-reff`,
+      { method, token, timeoutMs: 20_000 },
+    ),
   drama: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/drama`, { body, token, timeoutMs: 30_000 }),
   suntikXenServices: (token?: string | null) =>

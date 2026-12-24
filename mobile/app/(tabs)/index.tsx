@@ -141,6 +141,23 @@ const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
     stock_count: 1,
     in_stock: true,
   },
+  {
+    id: 'auto-claude-reff',
+    isAutoTool: true,
+    allowFree: false,
+    toolKey: 'claude-reff',
+    toolTitle: 'Claude AI (Live Reff)',
+    name: 'Claude AI',
+    description: 'Pantau link referral Claude Pro publik secara real-time + push notif.',
+    package_label: 'Live Monitor · Claude Reff',
+    duration_label: 'Real-Time',
+    logo_url: '/logos/apps/claude.svg',
+    accent_color: '#D97757',
+    price: 0,
+    display_order: 0,
+    stock_count: 1,
+    in_stock: true,
+  },
 ];
 
 export default function HomeScreen() {
@@ -229,6 +246,10 @@ export default function HomeScreen() {
       }
       if (item.toolKey === 'am-xen') {
         router.push('/tool-am-xen' as never);
+        return;
+      }
+      if (item.toolKey === 'claude-reff') {
+        router.push('/tool-claude-reff' as never);
         return;
       }
       router.push({

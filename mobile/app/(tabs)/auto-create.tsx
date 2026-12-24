@@ -36,6 +36,14 @@ const ITEMS: AutoItem[] = [
     action: (router) => router.push('/tool-am-xen' as never),
   },
   {
+    id: 'claude-reff',
+    allowFree: false,
+    title: 'Claude AI (Live Reff)',
+    desc: 'Pantau link referral Claude Pro publik secara real-time.',
+    icon: <AppBrandIcon name="Claude AI" size={30} />,
+    action: (router) => router.push('/tool-claude-reff' as never),
+  },
+  {
     id: 'nf-auto-gen',
     hideKey: 'nf_xen_v2',
     defaultHidden: true,

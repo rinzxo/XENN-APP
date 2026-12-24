@@ -23,6 +23,7 @@ function matchBrandKey(name: string, logoUrl?: string | null): string | null {
   if (src.includes('manus')) return 'manus';
   if (src.includes('pia')) return 'pia-vpn';
   if (src.includes('popvpn') || src.includes('pop vpn')) return 'popvpn';
+  if (src.includes('claude')) return 'claude';
   return null;
 }
 
@@ -154,6 +155,14 @@ export function AppBrandIcon({ name, logoUrl, size = 38 }: Props) {
           <Circle cx="32" cy="29" r="13" stroke="#FFFFFF" strokeWidth="3.5" fill="none" />
           <Path d="M27 29.5c0-3 2.2-5 5-5s5 2 5 5c0 2.6-2 4.6-5 4.6h-2v6.4" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           <SvgText x="32" y="54" textAnchor="middle" fill="#FFFFFF" fontWeight="bold" fontSize="9.5">VPN</SvgText>
+        </Svg>
+      );
+    case 'claude':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Rect width="64" height="64" rx="16" fill="#D97757" />
+          <Path d="M32 14v36M14 32h36M19.3 19.3l25.4 25.4M44.7 19.3L19.3 44.7" stroke="#FFF8F4" strokeWidth="4.5" strokeLinecap="round" />
+          <Circle cx="32" cy="32" r="5" fill="#D97757" />
         </Svg>
       );
     default:
