@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 const TOKEN_KEY = 'xensy_token';
 const LANG_KEY = 'xensy_lang';
+const AUTO_HASH_CLAUDE_KEY = 'xensy_auto_hash_claude';
 
 async function getItem(key: string): Promise<string | null> {
   if (Platform.OS === 'web') {
@@ -52,4 +53,7 @@ export const getStoredLang = async (): Promise<'id' | 'en'> => {
   return v === 'en' ? 'en' : 'id';
 };
 export const setStoredLang = (lang: 'id' | 'en') => setItem(LANG_KEY, lang);
+
+export const getAutoHashClaude = async (): Promise<boolean> => (await getItem(AUTO_HASH_CLAUDE_KEY)) !== '0';
+export const setAutoHashClaude = (enabled: boolean) => setItem(AUTO_HASH_CLAUDE_KEY, enabled ? '1' : '0');
 

@@ -28,7 +28,13 @@ export function ClaudeReff() {
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  const [watching, setWatching] = useState(false);
+  const [autoHashOn, setAutoHashOn] = useState(() => {
+    try {
+      return localStorage.getItem("xensy_auto_hash_claude") !== "0";
+    } catch {
+      return true;
+    }
+  });
   const [links, setLinks] = useState<ClaudeLink[]>([]);
   const [copiedId, setCopiedId] = useState("");
   const content = useRef<HTMLElement>(null);
@@ -58,7 +64,6 @@ export function ClaudeReff() {
       } else {
         setMessage("");
         setLinks(Array.isArray(data.links) ? data.links : []);
-        setWatching(Boolean(data.watching));
         setReady(true);
       }
     } catch {
@@ -70,11 +75,26 @@ export function ClaudeReff() {
 
   useEffect(() => {
     void fetchLinks("GET");
+  }, []);
+
+  useEffect(() => {
+    if (!autoHashOn) return;
     const timer = window.setInterval(() => {
       void fetchLinks("GET", true);
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [autoHashOn]);
+
+  function toggleAutoHash() {
+    const next = !autoHashOn;
+    setAutoHashOn(next);
+    try {
+      localStorage.setItem("xensy_auto_hash_claude", next ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+    if (next) void fetchLinks("POST");
+  }
 
   async function copy(id: string, url: string) {
     try {
@@ -113,28 +133,35 @@ export function ClaudeReff() {
         <>
           <div className="bg-[#17181B] border border-white/10 rounded-3xl p-5 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-xs text-[#9AA0A6]">
-                {watching ? (
-                  <span className="inline-flex items-center gap-2 text-[#3DBE9A] font-medium">
+              <div className="text-xs">
+                {autoHashOn ? (
+                  <span className="inline-flex items-center gap-2 text-[#3DBE9A] font-semibold">
                     <span className="w-2 h-2 rounded-full bg-[#3DBE9A] animate-pulse" />
-                    Sedang memantau link baru di background...
+                    Auto Hash Claude Aktif
                   </span>
                 ) : (
-                  "Klik tombol di bawah untuk cek link terbaru."
+                  <span className="inline-flex items-center gap-2 text-[#9AA0A6] font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-[#777A80]" />
+                    Auto Hash Claude Nonaktif
+                  </span>
                 )}
               </div>
               <Button
                 type="button"
-                onClick={() => void fetchLinks("POST")}
+                onClick={toggleAutoHash}
                 disabled={pending}
-                className="bg-white text-[#101113] hover:bg-white/90 font-bold rounded-xl px-4 h-10 text-xs"
+                className={
+                  autoHashOn
+                    ? "bg-[#202125] border border-red-500/40 text-red-300 hover:bg-red-500/15 font-bold rounded-xl px-4 h-10 text-xs"
+                    : "bg-white text-[#101113] hover:bg-white/90 font-bold rounded-xl px-4 h-10 text-xs"
+                }
               >
                 {pending ? <LoaderCircle className="w-4 h-4 animate-spin mr-1.5" /> : <RefreshCw className="w-4 h-4 mr-1.5" />}
-                {pending ? "Mencari..." : "Cari Link Terbaru"}
+                {autoHashOn ? "Nonaktifkan Auto Hash" : "Aktifkan Auto Hash"}
               </Button>
             </div>
-            <p className="text-[11px] text-[#777A80]">
-              Catatan: Link referral berasal dari postingan publik (first-come first-served). Jika belum ada link baru, biarkan notifikasi aplikasi aktif agar langsung dapat info saat link masuk.
+            <p className="text-[11px] text-[#9AA0A6] leading-relaxed">
+              Ai Xensyisme Akan Jalan Di Latar Belakang Untuk Mencari Link Reff Claude, Usahakan Nyalakan Notifikasi Aplikasi Xensyisme
             </p>
           </div>
 

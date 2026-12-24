@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ClaudeReffItem } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { showNotice } from '@/lib/notify';
+import { registerDevicePushToken } from '@/lib/push';
+import { getAutoHashClaude, setAutoHashClaude } from '@/lib/storage';
 import { useThemeColors } from '@/lib/theme';
 import { AppBrandIcon } from '@/components/AppBrandIcon';
 
@@ -44,8 +47,13 @@ export default function ToolClaudeReffScreen() {
 
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
+  const [autoHashOn, setAutoHashOn] = useState(true);
   const [err, setErr] = useState('');
   const [links, setLinks] = useState<ClaudeReffItem[]>([]);
+
+  useEffect(() => {
+    void getAutoHashClaude().then(setAutoHashOn).catch(() => {});
+  }, []);
 
   const loadLinks = useCallback(
     async (method: 'GET' | 'POST' = 'GET', silent = false) => {
@@ -70,11 +78,34 @@ export default function ToolClaudeReffScreen() {
 
   useEffect(() => {
     void loadLinks('GET');
+  }, [loadLinks]);
+
+  useEffect(() => {
+    if (!autoHashOn) return;
     const timer = setInterval(() => {
       void loadLinks('GET', true);
     }, 15_000);
     return () => clearInterval(timer);
-  }, [loadLinks]);
+  }, [autoHashOn, loadLinks]);
+
+  async function toggleAutoHash() {
+    if (!token) {
+      router.push('/auth');
+      return;
+    }
+    const next = !autoHashOn;
+    setAutoHashOn(next);
+    void setAutoHashClaude(next).catch(() => {});
+    if (next) {
+      showNotice('Auto Hash Claude', 'Auto Hash Claude aktif.');
+      if (Platform.OS !== 'web') {
+        void registerDevicePushToken(token).catch(() => {});
+      }
+      void loadLinks('POST');
+    } else {
+      showNotice('Auto Hash Claude', 'Auto Hash Claude dinonaktifkan.');
+    }
+  }
 
   async function copy(url: string) {
     await Clipboard.setStringAsync(url);
@@ -117,25 +148,26 @@ export default function ToolClaudeReffScreen() {
         </View>
 
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <Text style={styles.watchText}>● Sedang memantau link baru di background...</Text>
+          <Text style={[styles.watchText, !autoHashOn && { color: c.muted }]}>
+            {autoHashOn ? '● Auto Hash Claude Aktif' : '● Auto Hash Claude Nonaktif'}
+          </Text>
           <Pressable
-            onPress={() => {
-              if (!token) {
-                router.push('/auth');
-                return;
-              }
-              void loadLinks('POST');
-            }}
+            onPress={() => void toggleAutoHash()}
             disabled={pending}
-            style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.85 }]}>
+            style={({ pressed }) => [
+              autoHashOn ? styles.dangerBtn : styles.primaryBtn,
+              pressed && { opacity: 0.85 },
+            ]}>
             {pending ? (
-              <ActivityIndicator size="small" color="#101113" />
+              <ActivityIndicator size="small" color={autoHashOn ? '#FCA5A5' : '#101113'} />
             ) : (
-              <Text style={styles.primaryBtnText}>Cari / Cek Link Terbaru</Text>
+              <Text style={autoHashOn ? styles.dangerBtnText : styles.primaryBtnText}>
+                {autoHashOn ? 'Nonaktifkan Auto Hash' : 'Aktifkan Auto Hash'}
+              </Text>
             )}
           </Pressable>
           <Text style={[styles.hint, { color: c.muted }]}>
-            Link referral muncul saat ada postingan publik baru (first-come first-served). Pastikan notifikasi aplikasi aktif.
+            Ai Xensyisme Akan Jalan Di Latar Belakang Untuk Mencari Link Reff Claude, Usahakan Nyalakan Notifikasi Aplikasi Xensyisme
           </Text>
         </View>
 
@@ -235,6 +267,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryBtnText: { color: '#101113', fontSize: 13, fontWeight: '800' },
+  dangerBtn: {
+    backgroundColor: 'rgba(239,68,68,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.4)',
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerBtnText: { color: '#FCA5A5', fontSize: 13, fontWeight: '800' },
   hint: { fontSize: 11, lineHeight: 16 },
   errorBox: {
     padding: 12,
