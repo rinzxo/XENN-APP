@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -35,6 +36,7 @@ const XensyDarkTheme = {
 };
 
 export default function RootLayout() {
+  const router = useRouter();
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
@@ -54,6 +56,26 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
+
+  // Open target menu (e.g. /tool-claude-reff) when user taps a push notification.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const openLink = (data: Record<string, unknown> | undefined) => {
+      const link = typeof data?.link === 'string' ? data.link.trim() : '';
+      if (link && link.startsWith('/') && link !== '/') {
+        router.push(link as never);
+      }
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      openLink(res.notification.request.content.data as Record<string, unknown> | undefined);
+    });
+    void Notifications.getLastNotificationResponseAsync()
+      .then((res) => {
+        if (res) openLink(res.notification.request.content.data as Record<string, unknown> | undefined);
+      })
+      .catch(() => {});
+    return () => sub.remove();
+  }, [router]);
 
   // Silent OTA check on native production builds — updates app without user reinstalling APK/IPA.
   useEffect(() => {
@@ -109,6 +131,8 @@ export default function RootLayout() {
               <Stack.Screen name="tool-free-nokos" options={{ title: 'Free Nokos Xen' }} />
               <Stack.Screen name="tool-suntik-xen" options={{ title: 'Suntik Xen' }} />
               <Stack.Screen name="tool-nf-converter" options={{ title: 'NF Converter' }} />
+              <Stack.Screen name="tool-am-xen" options={{ title: 'Alight Motion (AM XEN)' }} />
+              <Stack.Screen name="tool-claude-reff" options={{ title: 'Auto Hash Claude' }} />
               <Stack.Screen name="tool-webview" options={{ title: 'Tools Xensyisme' }} />
             </Stack>
             <XensySplash />

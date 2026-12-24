@@ -4,8 +4,8 @@ import { ClaudeReff } from "@/components/claude-reff";
 export const Route = createFileRoute("/tools/claude-reff")({
   head: () => ({
     meta: [
-      { title: "Claude AI (Live Reff) — Xensyisme" },
-      { name: "description", content: "Pantau link referral Claude Pro publik secara real-time di Xensyisme." },
+      { title: "Auto Hash Claude — Xensyisme" },
+      { name: "description", content: "AI jalan secara real-time memantau link referral Claude Pro di Xensyisme." },
     ],
   }),
   component: ClaudeReff,

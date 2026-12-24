@@ -78,8 +78,9 @@ export const Route = createFileRoute("/api/public/webhook/claude-link")({
 
         const { pushToAll } = await import("@/lib/push.server");
         void pushToAll(
-          "Link Claude Pro Baru!",
-          `Baru ditemukan dari ${source}. Tap aplikasi Xensyisme untuk klaim (siapa cepat dia dapat).`,
+          "Auto Hash Claude — Link Baru!",
+          `Link referral baru masuk dari ${source}. Tap untuk langsung buka menu Auto Hash Claude.`,
+          "/tool-claude-reff",
         );
 
         return Response.json({ ok: true, duplicate: false, item: inserted }, { status: 200 });

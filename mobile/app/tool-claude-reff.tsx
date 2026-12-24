@@ -91,7 +91,7 @@ export default function ToolClaudeReffScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <Stack.Screen options={{ title: 'Claude AI (Live Reff)' }} />
+      <Stack.Screen options={{ title: 'Auto Hash Claude' }} />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom, 24) + 20 }]}
         refreshControl={
@@ -105,13 +105,13 @@ export default function ToolClaudeReffScreen() {
           <AppBrandIcon name="Claude AI" size={46} />
           <View style={{ flex: 1 }}>
             <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: c.text }]}>Claude AI (Live Reff)</Text>
+              <Text style={[styles.title, { color: c.text }]}>Auto Hash Claude</Text>
               <View style={styles.liveBadge}>
                 <Text style={styles.liveBadgeText}>REAL-TIME</Text>
               </View>
             </View>
             <Text style={[styles.subtitle, { color: c.muted }]}>
-              Pantau link referral Claude Pro publik otomatis. Siapa cepat dia dapat — notifikasi HP aktif saat link baru masuk.
+              AI jalan secara real-time memantau link referral Claude Pro. Notifikasi langsung masuk saat link tersedia.
             </Text>
           </View>
         </View>

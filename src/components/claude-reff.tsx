@@ -92,13 +92,13 @@ export function ClaudeReff() {
         <img src="/logos/apps/claude.svg" alt="Claude AI" className="w-12 h-12 rounded-2xl shrink-0" />
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-lg font-bold text-white">Claude AI (Live Reff)</h1>
+            <h1 className="text-lg font-bold text-white">Auto Hash Claude</h1>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3DBE9A]/15 text-[#3DBE9A]">
               <Radio className="w-3 h-3" /> REAL-TIME
             </span>
           </div>
           <p className="text-xs text-[#9AA0A6] mt-1">
-            Pemantau link referral Claude Pro publik secara otomatis. Siapa cepat dia dapat — notifikasi push dikirim otomatis saat link baru masuk.
+            AI jalan secara real-time memantau link referral Claude Pro. Notifikasi langsung masuk saat link dikirim.
           </p>
         </div>
       </div>

@@ -38,8 +38,8 @@ const ITEMS: AutoItem[] = [
   {
     id: 'claude-reff',
     allowFree: false,
-    title: 'Claude AI (Live Reff)',
-    desc: 'Pantau link referral Claude Pro publik secara real-time.',
+    title: 'Auto Hash Claude',
+    desc: 'AI jalan secara real-time · Link referral Claude Pro + push notif.',
     icon: <AppBrandIcon name="Claude AI" size={30} />,
     action: (router) => router.push('/tool-claude-reff' as never),
   },
