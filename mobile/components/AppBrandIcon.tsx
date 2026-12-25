@@ -24,6 +24,7 @@ function matchBrandKey(name: string, logoUrl?: string | null): string | null {
   if (src.includes('pia')) return 'pia-vpn';
   if (src.includes('popvpn') || src.includes('pop vpn')) return 'popvpn';
   if (src.includes('claude')) return 'claude';
+  if (src.includes('chatgpt') || src.includes('openai')) return 'chatgpt';
   return null;
 }
 
@@ -163,6 +164,16 @@ export function AppBrandIcon({ name, logoUrl, size = 38 }: Props) {
           <Rect width="64" height="64" rx="16" fill="#D97757" />
           <Path d="M32 14v36M14 32h36M19.3 19.3l25.4 25.4M44.7 19.3L19.3 44.7" stroke="#FFF8F4" strokeWidth="4.5" strokeLinecap="round" />
           <Circle cx="32" cy="32" r="5" fill="#D97757" />
+        </Svg>
+      );
+    case 'chatgpt':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Rect width="64" height="64" rx="16" fill="#10A37F" />
+          <Path
+            d="M47.6 28.4a9.2 9.2 0 0 0-.8-7.6 9.3 9.3 0 0 0-10-4.5A9.2 9.2 0 0 0 29.9 13a9.3 9.3 0 0 0-8.9 6.5 9.2 9.2 0 0 0-6.2 4.5 9.3 9.3 0 0 0 1.2 10.9 9.2 9.2 0 0 0 .8 7.6 9.3 9.3 0 0 0 10 4.5A9.2 9.2 0 0 0 33.7 50a9.3 9.3 0 0 0 8.9-6.5 9.2 9.2 0 0 0 6.2-4.5 9.3 9.3 0 0 0-1.2-10.6ZM33.7 47.6a6.9 6.9 0 0 1-4.4-1.6l.2-.1 7.4-4.3a1.2 1.2 0 0 0 .6-1V30.1l3.1 1.8a.1.1 0 0 1 .1.1v8.7a7 7 0 0 1-7 6.9Zm-15-6.4a6.9 6.9 0 0 1-.8-4.7l.2.1 7.4 4.3a1.2 1.2 0 0 0 1.2 0l9.1-5.2v3.6a.1.1 0 0 1 0 .1l-7.5 4.3a7 7 0 0 1-9.6-2.5Zm-1.9-16.1a6.9 6.9 0 0 1 3.6-3.1v8.8a1.2 1.2 0 0 0 .6 1l9.1 5.2-3.1 1.8a.1.1 0 0 1-.1 0l-7.5-4.3a7 7 0 0 1-2.6-9.4Zm25.8 6L33.5 25.9l3.1-1.8a.1.1 0 0 1 .1 0l7.5 4.3a7 7 0 0 1-1.1 12.6v-8.8a1.2 1.2 0 0 0-.5-1.1Zm3.1-4.7-.2-.1-7.4-4.3a1.2 1.2 0 0 0-1.2 0l-9.1 5.2v-3.6a.1.1 0 0 1 0-.1l7.5-4.3a7 7 0 0 1 10.4 7.2Zm-19.5 6.4-3.1-1.8a.1.1 0 0 1-.1-.1v-8.7a7 7 0 0 1 11.4-5.4l-.2.1-7.4 4.3a1.2 1.2 0 0 0-.6 1v10.6Zm1.7-3.6 4.1-2.3 4.1 2.3v4.7l-4.1 2.3-4.1-2.3v-4.7Z"
+            fill="#FFFFFF"
+          />
         </Svg>
       );
     default:

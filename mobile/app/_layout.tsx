@@ -134,6 +134,7 @@ export default function RootLayout() {
               <Stack.Screen name="tool-nf-converter" options={{ title: 'NF Converter' }} />
               <Stack.Screen name="tool-am-xen" options={{ title: 'Alight Motion (AM XEN)' }} />
               <Stack.Screen name="tool-claude-reff" options={{ title: 'Auto Hash Claude' }} />
+              <Stack.Screen name="tool-chatgpt-claim" options={{ title: 'ChatGPT' }} />
               <Stack.Screen name="tool-webview" options={{ title: 'Tools Xensyisme' }} />
             </Stack>
             <XensySplash />

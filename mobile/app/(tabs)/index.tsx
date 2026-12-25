@@ -158,6 +158,23 @@ const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
     stock_count: 1,
     in_stock: true,
   },
+  {
+    id: 'auto-chatgpt-claim',
+    isAutoTool: true,
+    allowFree: false,
+    toolKey: 'chatgpt-claim',
+    toolTitle: 'ChatGPT',
+    name: 'ChatGPT',
+    description: 'Klaim promo ChatGPT (akun baru · kurangi lisensi jadi 1 · Google Pay/VCC).',
+    package_label: 'Claim Promo · ChatGPT',
+    duration_label: 'Claim',
+    logo_url: '/logos/apps/chatgpt.svg',
+    accent_color: '#10A37F',
+    price: 0,
+    display_order: 0,
+    stock_count: 1,
+    in_stock: true,
+  },
 ];
 
 export default function HomeScreen() {
@@ -250,6 +267,10 @@ export default function HomeScreen() {
       }
       if (item.toolKey === 'claude-reff') {
         router.push('/tool-claude-reff' as never);
+        return;
+      }
+      if (item.toolKey === 'chatgpt-claim') {
+        router.push('/tool-chatgpt-claim' as never);
         return;
       }
       router.push({
