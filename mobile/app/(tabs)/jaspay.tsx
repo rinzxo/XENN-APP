@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -42,8 +43,53 @@ type JaspayOrderState = {
   qr?: string | null;
   total?: number;
   error?: string;
-  accounts?: { index: number; status: string; email?: string; password?: string }[];
+  accounts?: { index: number; status: string; email?: string; password?: string; [key: string]: unknown }[];
+  [key: string]: unknown;
 };
+
+type JaspayLink = { label: string; url: string };
+const URL_RE = /https?:\/\/[^\s"'<>|]+/gi;
+const SKIP_LINK_KEYS = new Set(['qr', 'qr_image', 'qris', 'qris_image', 'logo', 'logo_url', 'image', 'avatar']);
+
+function extractLinks(source: unknown): JaspayLink[] {
+  const seen = new Set<string>();
+  const out: JaspayLink[] = [];
+  const labelFor = (url: string, keyHint: string) => {
+    const lu = url.toLowerCase();
+    const lk = keyHint.toLowerCase();
+    if (lu.includes('pipopay') || lk.includes('pipo')) return 'Link Pipopay';
+    if (lu.includes('gomail') || lk.includes('gomail') || lk.includes('mail') || lk.includes('inbox')) return 'Link Gomail';
+    if (lk.includes('pay') || lk.includes('checkout') || lu.includes('cashier')) return 'Link Pembayaran';
+    if (lk.includes('invite') || lk.includes('claim')) return 'Link Klaim';
+    return 'Link';
+  };
+  const walk = (val: unknown, keyHint: string, depth: number) => {
+    if (depth > 3 || val == null) return;
+    if (typeof val === 'string') {
+      const m = val.match(URL_RE);
+      if (!m) return;
+      for (const raw of m) {
+        const cleaned = raw.replace(/[.,;)\]]+$/, '');
+        if (!cleaned || seen.has(cleaned)) continue;
+        seen.add(cleaned);
+        out.push({ label: labelFor(cleaned, keyHint), url: cleaned });
+      }
+      return;
+    }
+    if (Array.isArray(val)) {
+      for (const item of val) walk(item, keyHint, depth + 1);
+      return;
+    }
+    if (typeof val === 'object') {
+      for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+        if (SKIP_LINK_KEYS.has(k.toLowerCase())) continue;
+        walk(v, k, depth + 1);
+      }
+    }
+  };
+  walk(source, '', 0);
+  return out;
+}
 
 type JaspaySummary = {
   id: string;
@@ -571,29 +617,99 @@ export default function JaspayScreen() {
                 {activeOrder.accounts?.length ? (
                   <View style={{ gap: 8 }}>
                     <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
-                      Hasil Akun
+                      Hasil Akun &amp; Link
                     </Text>
-                    {activeOrder.accounts.map((acc) => (
-                      <Pressable
-                        key={acc.index}
-                        onPress={() => {
-                          if (!acc.email) return;
-                          void Clipboard.setStringAsync(`${acc.email}:${acc.password || ''}`);
-                          showNotice('Disalin', 'Email & password disalin.');
-                        }}
-                        style={styles.accBox}>
-                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
-                          #{acc.index} · {acc.status}
-                        </Text>
-                        {acc.email ? (
-                          <Text style={{ color: '#3DBE9A', fontSize: 12 }}>
-                            {acc.email} : {acc.password}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    ))}
+                    {activeOrder.accounts.map((acc, idx) => {
+                      const links = extractLinks(acc);
+                      const copyParts = [
+                        ...(acc.email ? [acc.email] : []),
+                        ...(acc.password ? [acc.password] : []),
+                        ...links.map((l) => l.url),
+                      ];
+                      const copyAll = copyParts.join('|');
+                      return (
+                        <View key={acc.index ?? idx} style={styles.accBox}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                              #{(acc.index ?? idx) + 1} · {acc.status}
+                            </Text>
+                            {copyAll ? (
+                              <Pressable
+                                onPress={() => {
+                                  void Clipboard.setStringAsync(copyAll);
+                                  showNotice('Disalin', 'Akun & semua link berhasil disalin.');
+                                }}
+                                style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                                <Text style={{ color: '#F1F1F2', fontSize: 11, fontWeight: '700' }}>Salin Semua</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          {acc.email ? (
+                            <Text selectable style={{ color: '#3DBE9A', fontSize: 12 }}>
+                              {acc.email}{acc.password ? ` | ${acc.password}` : ''}
+                            </Text>
+                          ) : null}
+                          {links.map((lk, lIdx) => (
+                            <View key={`${lk.url}-${lIdx}`} style={{ gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' }}>
+                              <Text style={{ color: '#3DBE9A', fontSize: 11, fontWeight: '700' }}>{lk.label}</Text>
+                              <Text selectable numberOfLines={2} style={{ color: '#C5C7CC', fontSize: 11 }}>
+                                {lk.url}
+                              </Text>
+                              <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+                                <Pressable
+                                  onPress={() => void Linking.openURL(lk.url).catch(() => showNotice('Gagal', 'Tidak dapat membuka link.'))}
+                                  style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}>
+                                  <Text style={{ color: '#101113', fontSize: 11, fontWeight: '800' }}>Buka Link</Text>
+                                </Pressable>
+                                <Pressable
+                                  onPress={() => {
+                                    void Clipboard.setStringAsync(lk.url);
+                                    showNotice(lk.label, 'Link berhasil disalin.');
+                                  }}
+                                  style={{ paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', justifyContent: 'center' }}>
+                                  <Text style={{ color: '#F1F1F2', fontSize: 11, fontWeight: '700' }}>Salin</Text>
+                                </Pressable>
+                              </View>
+                            </View>
+                          ))}
+                        </View>
+                      );
+                    })}
                   </View>
                 ) : null}
+                {(() => {
+                  const { accounts: _ignored, ...rest } = activeOrder;
+                  const topLinks = extractLinks(rest);
+                  if (!topLinks.length) return null;
+                  return (
+                    <View style={{ gap: 8 }}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>Link Pesanan</Text>
+                      {topLinks.map((lk, lIdx) => (
+                        <View key={`${lk.url}-${lIdx}`} style={styles.accBox}>
+                          <Text style={{ color: '#3DBE9A', fontSize: 11, fontWeight: '700' }}>{lk.label}</Text>
+                          <Text selectable numberOfLines={2} style={{ color: '#C5C7CC', fontSize: 11 }}>
+                            {lk.url}
+                          </Text>
+                          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                            <Pressable
+                              onPress={() => void Linking.openURL(lk.url).catch(() => showNotice('Gagal', 'Tidak dapat membuka link.'))}
+                              style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 8, paddingVertical: 7, alignItems: 'center' }}>
+                              <Text style={{ color: '#101113', fontSize: 11, fontWeight: '800' }}>Buka Link</Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => {
+                                void Clipboard.setStringAsync(lk.url);
+                                showNotice(lk.label, 'Link berhasil disalin.');
+                              }}
+                              style={{ paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', justifyContent: 'center' }}>
+                              <Text style={{ color: '#F1F1F2', fontSize: 11, fontWeight: '700' }}>Salin</Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  );
+                })()}
                 <Pressable onPress={() => setActiveOrder(null)} style={styles.darkBtn}>
                   <Text style={{ color: '#F1F1F2', fontWeight: '700', fontSize: 13 }}>Tutup</Text>
                 </Pressable>

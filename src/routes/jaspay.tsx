@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, Copy, Loader2, RefreshCw, PackageCheck, WandSparkles, AppWindow, Activity } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Copy, ExternalLink, Loader2, RefreshCw, PackageCheck, WandSparkles, AppWindow, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { maintenanceMessage } from "@/lib/feature-rules";
-import { buildJaspayAccountOptions, supportsOwnJaspayAccount, type AccountMode, type OwnAccount } from "@/lib/jaspay-account-options";
+import { buildJaspayAccountOptions, extractJaspayLinks, formatJaspayAccountCopy, supportsOwnJaspayAccount, type AccountMode, type OwnAccount } from "@/lib/jaspay-account-options";
 import beautyplusLogo from "@/assets/jaspay-beautyplus.jpg.asset.json";
 import canvaLogo from "@/assets/jaspay-canva.jpg.asset.json";
 import capcutLogo from "@/assets/jaspay-capcut.jpg.asset.json";
@@ -57,7 +57,8 @@ type OrderState = {
   queue_position?: number | null;
   progress?: { selesai?: number; diproses?: number; total?: number };
   refunded_total?: number;
-  accounts?: Array<{ index: number; status: string; email?: string; password?: string }>;
+  accounts?: Array<{ index: number; status: string; email?: string; password?: string; [key: string]: unknown }>;
+  [key: string]: unknown;
 };
 
 type OrderSummary = {
@@ -440,39 +441,112 @@ function JaspayPage() {
             )}
             {Array.isArray(order.accounts) && order.accounts.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold">Hasil Akun</p>
-                {order.accounts.map((acc) => (
-                  <div
-                    key={acc.index}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/70 px-3 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      {acc.status === "success" ? (
-                        <p className="truncate font-mono">
-                          {acc.email} | {acc.password}
-                        </p>
-                      ) : (
-                        <p className="text-destructive">Akun #{acc.index + 1} gagal (credit dikembalikan)</p>
+                <p className="text-xs font-semibold">Hasil Akun &amp; Link</p>
+                {order.accounts.map((acc, idx) => {
+                  const links = extractJaspayLinks(acc);
+                  const copyAll = formatJaspayAccountCopy(acc, links);
+                  const isOk = acc.status === "success" || Boolean(acc.email) || links.length > 0;
+                  return (
+                    <div
+                      key={acc.index ?? idx}
+                      className="space-y-2 rounded-xl border border-border/60 bg-background/70 px-3 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          {isOk ? (
+                            <p className="truncate font-mono">
+                              {acc.email ? `${acc.email}${acc.password ? ` | ${acc.password}` : ""}` : `Hasil #${(acc.index ?? idx) + 1}`}
+                            </p>
+                          ) : (
+                            <p className="text-destructive">Akun #{(acc.index ?? idx) + 1} gagal (saldo dikembalikan)</p>
+                          )}
+                        </div>
+                        {isOk && copyAll && (
+                          <button
+                            type="button"
+                            onClick={() => copyText(copyAll)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/60 px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                            aria-label="Salin semua"
+                          >
+                            {copied === copyAll ? (
+                              <CheckCircle2 className="size-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="size-3.5" />
+                            )}
+                            <span>Salin Semua</span>
+                          </button>
+                        )}
+                      </div>
+                      {links.length > 0 && (
+                        <div className="space-y-1.5 border-t border-border/40 pt-2">
+                          {links.map((lk, lIdx) => (
+                            <div key={`${lk.url}-${lIdx}`} className="flex items-center justify-between gap-2 rounded-lg bg-card/70 px-2.5 py-1.5">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[10px] font-semibold text-emerald-400">{lk.label}</p>
+                                <p className="truncate font-mono text-[11px] text-muted-foreground">{lk.url}</p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <a
+                                  href={lk.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-bold text-[#101113] hover:opacity-90"
+                                >
+                                  <ExternalLink className="size-3" /> Buka
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => copyText(lk.url)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-border/60 px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                                  aria-label={`Salin ${lk.label}`}
+                                >
+                                  {copied === lk.url ? <CheckCircle2 className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
-                    {acc.status === "success" && acc.email && (
-                      <button
-                        type="button"
-                        onClick={() => copyText(`${acc.email}|${acc.password ?? ""}`)}
-                        className="shrink-0 text-muted-foreground hover:text-foreground"
-                        aria-label="Salin akun"
-                      >
-                        {copied === `${acc.email}|${acc.password ?? ""}` ? (
-                          <CheckCircle2 className="size-4 text-emerald-400" />
-                        ) : (
-                          <Copy className="size-4" />
-                        )}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+            {(() => {
+              const { accounts: _ignored, ...rest } = order;
+              const topLinks = extractJaspayLinks(rest);
+              if (!topLinks.length) return null;
+              return (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold">Link Pesanan</p>
+                  {topLinks.map((lk, lIdx) => (
+                    <div key={`${lk.url}-${lIdx}`} className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/70 px-3 py-2 text-xs">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-semibold text-emerald-400">{lk.label}</p>
+                        <p className="truncate font-mono text-[11px] text-muted-foreground">{lk.url}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <a
+                          href={lk.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-[#101113]"
+                        >
+                          <ExternalLink className="size-3" /> Buka
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => copyText(lk.url)}
+                          className="inline-flex items-center rounded-md border border-border/60 px-2 py-1 text-muted-foreground hover:text-foreground"
+                        >
+                          {copied === lk.url ? <CheckCircle2 className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </section>
         ) : selected ? (
           <section className="space-y-4 rounded-2xl border border-border/60 bg-card/70 p-5">
