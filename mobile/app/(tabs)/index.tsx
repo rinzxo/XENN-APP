@@ -102,6 +102,7 @@ function renderGameIcon(kind: string) {
 type CatalogCardItem = CatalogProduct & {
   isAutoTool?: boolean;
   allowFree?: boolean;
+  hideKey?: string;
   toolKey?: string;
   toolTitle?: string;
 };
@@ -162,6 +163,7 @@ const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
     id: 'auto-chatgpt-claim',
     isAutoTool: true,
     allowFree: false,
+    hideKey: 'chatgpt_claim',
     toolKey: 'chatgpt-claim',
     toolTitle: 'ChatGPT',
     name: 'ChatGPT',
@@ -199,7 +201,9 @@ export default function HomeScreen() {
 
   const filtered = useMemo<CatalogCardItem[]>(() => {
     const q = search.trim().toLowerCase();
-    const combined: CatalogCardItem[] = [...AUTO_CATALOG_TOOLS, ...catalog];
+    const fm = (bootstrap?.settings?.['feature_maintenance'] ?? {}) as Record<string, boolean | undefined>;
+    const visibleAuto = AUTO_CATALOG_TOOLS.filter((t) => !t.hideKey || fm[t.hideKey] !== true);
+    const combined: CatalogCardItem[] = [...visibleAuto, ...catalog];
     if (!q) return combined;
     return combined.filter(
       (p) =>
@@ -207,7 +211,7 @@ export default function HomeScreen() {
         (p.package_label || '').toLowerCase().includes(q) ||
         (p.description || '').toLowerCase().includes(q),
     );
-  }, [catalog, search]);
+  }, [bootstrap?.settings, catalog, search]);
 
   function openService(id: string) {
     if (id === 'method') {
