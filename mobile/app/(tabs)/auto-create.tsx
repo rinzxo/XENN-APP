@@ -72,6 +72,13 @@ const ITEMS: AutoItem[] = [
     icon: <SyringeIcon size={22} color="#F1F1F2" />,
     action: (router) => router.push('/tool-suntik-xen' as never),
   },
+  {
+    id: 'smm-v2',
+    title: 'SMM V2',
+    desc: 'Suntik gratis UI native Xensyisme (langsung dari IP perangkat kamu).',
+    icon: <SyringeIcon size={22} color="#3DBE9A" />,
+    action: (router) => router.push('/tool-smm-v2' as never),
+  },
 ];
 
 export default function AutoCreateScreen() {

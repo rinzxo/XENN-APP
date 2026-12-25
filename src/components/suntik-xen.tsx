@@ -7,7 +7,7 @@ import { OwnerSiteFrame } from "@/components/owner-site-frame";
 import { SUNTIK_ORIGIN, readSmmOrder, readSmmServices, validSmmLink } from "@/lib/suntik-xen";
 import type { SmmResult, SmmService } from "@/lib/suntik-xen";
 
-export function SuntikXen() {
+export function SuntikXen({ title = "Suntik Xen" }: { title?: string } = {}) {
   const content = useRef<HTMLElement>(null);
   const [loading, setLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);
@@ -35,10 +35,10 @@ export function SuntikXen() {
       const data = await res.json().catch(() => null);
       if (res.status === 403 || res.status === 503) { setAllowed(false); setMessage(data?.error || "Khusus Reseller."); return; }
       setAllowed(true);
-      let list: SmmService[] = res.ok && data ? data.services : [];
-      if (!list.length) {
-        try { const direct = await ownerDirect("/api/smm/services"); if (direct.ok) list = readSmmServices(JSON.parse(direct.text)); } catch { /* blocked by provider */ }
-      }
+      // Prefer direct browser call first so each user uses their own IP/cooldown; fall back to server list if CORS blocks.
+      let list: SmmService[] = [];
+      try { const direct = await ownerDirect("/api/smm/services"); if (direct.ok) list = readSmmServices(JSON.parse(direct.text)); } catch { /* fallback to server list */ }
+      if (!list.length && res.ok && data) list = data.services;
       setServices(list);
       if (list.length) { setCategory(list[0]!.category); setServiceId((list.find((s) => s.available) ?? list[0]!).id); }
       else setSiteMode(true);
@@ -56,13 +56,18 @@ export function SuntikXen() {
     if (!validSmmLink(link)) { setMessage("Isi link https yang benar."); return; }
     setPending(true); setMessage(""); setResult(null);
     try {
+      // Try direct browser IP first so each user keeps their own cooldown/limit; fall back to server adapter only if CORS blocks.
+      try {
+        const direct = await ownerDirect("/api/smm/order", { method: "POST", body: { serviceId: selected.id, link: link.trim(), stream: true }, timeoutMs: 90000 });
+        if (direct.status === 429) throw new Error("Sedang cooldown / rate-limit (429). Coba lagi beberapa menit lagi.");
+        if (direct.ok) { setResult(readSmmOrder(direct.text)); return; }
+      } catch (directErr) {
+        if (directErr instanceof Error && directErr.message.includes("429")) throw directErr;
+      }
       const res = await fetch("/api/public/suntik-xen", { method: "POST", credentials: "same-origin", headers: customerSessionHeaders("application/json"), body: JSON.stringify({ serviceId: selected.id, link: link.trim() }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.result) { setResult(data.result); return; }
-      if (res.status !== 502) throw new Error(data.error || "Gagal mengirim pesanan.");
-      const direct = await ownerDirect("/api/smm/order", { method: "POST", body: { serviceId: selected.id, link: link.trim(), stream: true }, timeoutMs: 90000 });
-      if (!direct.ok) throw new Error("Layanan menolak pesanan. Coba lagi nanti.");
-      setResult(readSmmOrder(direct.text));
+      throw new Error(data.error || "Gagal mengirim pesanan.");
     } catch (error) {
       setMessage(error instanceof Error && error.name !== "TypeError" ? error.message : "Layanan tidak dapat dihubungi. Coba lagi nanti.");
     } finally { setPending(false); }
@@ -73,7 +78,7 @@ export function SuntikXen() {
       <header className="mb-5 flex items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary"><Rocket className="size-5" /></span>
-          <div className="min-w-0"><h1 className="text-base font-bold">Suntik Xen</h1><p className="mt-1 text-xs text-muted-foreground">SMM gratis untuk TikTok, Instagram, dan lainnya</p></div>
+          <div className="min-w-0"><h1 className="text-base font-bold">{title}</h1><p className="mt-1 text-xs text-muted-foreground">SMM gratis untuk TikTok, Instagram, dan lainnya (jalur IP perangkat)</p></div>
         </div>
         <Button variant="ghost" size="icon" title="Tutup" aria-label="Tutup" onClick={() => {
           if (window.parent !== window) window.parent.postMessage({ type: "nf-converter-close" }, window.location.origin);

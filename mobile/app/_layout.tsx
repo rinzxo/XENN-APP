@@ -130,6 +130,7 @@ export default function RootLayout() {
               <Stack.Screen name="tool-drama" options={{ title: 'Nonton Drama' }} />
               <Stack.Screen name="tool-free-nokos" options={{ title: 'Free Nokos Xen' }} />
               <Stack.Screen name="tool-suntik-xen" options={{ title: 'Suntik Xen' }} />
+              <Stack.Screen name="tool-smm-v2" options={{ title: 'SMM V2' }} />
               <Stack.Screen name="tool-nf-converter" options={{ title: 'NF Converter' }} />
               <Stack.Screen name="tool-am-xen" options={{ title: 'Alight Motion (AM XEN)' }} />
               <Stack.Screen name="tool-claude-reff" options={{ title: 'Auto Hash Claude' }} />
