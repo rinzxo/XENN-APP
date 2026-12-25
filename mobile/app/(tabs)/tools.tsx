@@ -119,12 +119,27 @@ const AUTO_CREATE_TOOLS: ToolEntry[] = [
   {
     id: 'suntik-xen',
     hideKey: 'suntik_xen',
-    defaultHidden: true,
     title: 'Suntik Xen',
-    desc: 'SMM gratis TikTok, Instagram, dll.',
+    desc: 'SMM gratis TikTok, Instagram, dll. (Zefame)',
     icon: <SyringeIcon size={20} color="#F1F1F2" />,
     requiresAutoCreate: true,
     open: (r) => r.push('/tool-suntik-xen' as never),
+  },
+  {
+    id: 'smm-v2',
+    title: 'SMM V2',
+    desc: 'Suntik gratis UI native Xensyisme (IP perangkat)',
+    icon: <SyringeIcon size={20} color="#3DBE9A" />,
+    requiresAutoCreate: true,
+    open: (r) => r.push('/tool-smm-v2' as never),
+  },
+  {
+    id: 'claude-reff',
+    title: 'Auto Hash Claude',
+    desc: 'AI jalan secara real-time · Link referral Claude Pro',
+    icon: <SparklesIcon size={20} color="#D97757" />,
+    requiresAutoCreate: true,
+    open: (r) => r.push('/tool-claude-reff' as never),
   },
 ];
 

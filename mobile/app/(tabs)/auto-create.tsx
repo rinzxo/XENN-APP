@@ -66,7 +66,6 @@ const ITEMS: AutoItem[] = [
   {
     id: 'suntik-xen',
     hideKey: 'suntik_xen',
-    defaultHidden: true,
     title: 'Suntik Xen',
     desc: 'SMM gratis TikTok, Instagram, dll. untuk member aktif.',
     icon: <SyringeIcon size={22} color="#F1F1F2" />,
