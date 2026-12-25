@@ -73,6 +73,7 @@ const ITEMS: AutoItem[] = [
   },
   {
     id: 'smm-v2',
+    hideKey: 'smm_v2',
     title: 'SMM V2',
     desc: 'Suntik gratis UI native Xensyisme (langsung dari IP perangkat kamu).',
     icon: <SyringeIcon size={22} color="#3DBE9A" />,

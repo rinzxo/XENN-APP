@@ -127,6 +127,7 @@ const AUTO_CREATE_TOOLS: ToolEntry[] = [
   },
   {
     id: 'smm-v2',
+    hideKey: 'smm_v2',
     title: 'SMM V2',
     desc: 'Suntik gratis UI native Xensyisme (IP perangkat)',
     icon: <SyringeIcon size={20} color="#3DBE9A" />,
