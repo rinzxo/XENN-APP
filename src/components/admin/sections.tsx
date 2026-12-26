@@ -1090,3 +1090,117 @@ export function Admins() {
     </div>
   );
 }
+
+// ================= BROADCAST NOTIF =================
+const BROADCAST_TARGETS = [
+  { value: "/", label: "Beranda (Home)" },
+  { value: "/(tabs)/langganan", label: "Langganan / Promo" },
+  { value: "/(tabs)/tools", label: "Menu Tools" },
+  { value: "/tool-api-ai", label: "API AI" },
+  { value: "/tool-claude-reff", label: "Auto Hash Claude" },
+];
+
+export function BroadcastPush() {
+  const f = useServerFn(A.broadcastInfo);
+  const send = useServerFn(A.sendBroadcastPush);
+  const { data, loading, reload } = useLoad(() => f(), []);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [link, setLink] = useState("/");
+  const [sending, setSending] = useState(false);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Broadcast Notifikasi APK"
+        desc="Kirim pengumuman update, promo, atau info penting langsung menjadi notifikasi HP ke semua perangkat APK yang terdaftar."
+        right={<Pill t="green">{data?.deviceCount ?? 0} Perangkat Terdaftar</Pill>}
+      />
+
+      <form
+        className="x-card space-y-4 max-w-2xl"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!title.trim() || !body.trim()) return;
+          if (!confirm(`Kirim notifikasi "${title.trim()}" ke ${data?.deviceCount ?? 0} perangkat sekarang?`)) return;
+          setSending(true);
+          try {
+            const res = await run(send({ data: { title: title.trim(), body: body.trim(), link } }), "Broadcast notifikasi terkirim");
+            if (res) {
+              setTitle("");
+              setBody("");
+              reload();
+            }
+          } finally {
+            setSending(false);
+          }
+        }}
+      >
+        <div>
+          <label className="x-label">Judul Notifikasi (maks. 80 karakter)</label>
+          <input
+            required
+            minLength={2}
+            maxLength={80}
+            className="x-input"
+            placeholder="Contoh: Update Xensyisme v1.2 & Promo Lifetime!"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="x-label">Isi Pesan (maks. 300 karakter)</label>
+          <textarea
+            required
+            minLength={2}
+            maxLength={300}
+            rows={4}
+            className="x-input"
+            placeholder="Tulis pengumuman promo, fitur baru, atau info update APK..."
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+          <p className="mt-1 text-[11px] text-muted-foreground">{body.length}/300 karakter</p>
+        </div>
+        <div>
+          <label className="x-label">Buka Menu Saat Notif Di-tap</label>
+          <select className="x-input" value={link} onChange={(e) => setLink(e.target.value)}>
+            {BROADCAST_TARGETS.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
+        </div>
+        <button disabled={sending || !title.trim() || !body.trim()} className="x-btn-primary w-full">
+          {sending ? <><Spin /> Mengirim Broadcast...</> : "Kirim Broadcast Sekarang"}
+        </button>
+      </form>
+
+      <div className="space-y-3 max-w-2xl">
+        <h3 className="text-sm font-bold">Riwayat Broadcast Terakhir</h3>
+        {loading ? (
+          <div className="x-card text-xs text-muted-foreground">Memuat riwayat...</div>
+        ) : !data?.recent?.length ? (
+          <div className="x-card text-xs text-muted-foreground">Belum ada broadcast yang dikirim.</div>
+        ) : (
+          <div className="space-y-2">
+            {data.recent.map((item) => {
+              const m = item.metadata;
+              return (
+                <div key={item.id} className="x-card space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-sm">{String(m.title || "-")}</div>
+                    <Pill t="green">Terkirim: {Number(m.sent ?? 0)}</Pill>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{String(m.body || "")}</p>
+                  <div className="text-[11px] text-muted-foreground">
+                    {fmt(item.created_at)} · Tujuan: {String(m.link || "/")}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

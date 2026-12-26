@@ -73,12 +73,20 @@ export async function pushToCustomer(customerId: string, title: string, body: st
 }
 
 /** Sends a phone notification to every registered Expo device; prunes stale tokens. Never throws. */
-export async function pushToAll(title: string, body: string, link = "/") {
+export async function pushToAll(
+  title: string,
+  body: string,
+  link = "/",
+): Promise<{ total: number; sent: number; pruned: number }> {
   try {
-    const { data } = await supabaseAdmin.from("push_tokens").select("token").limit(1000);
-    const stale = await sendExpoBatch((data ?? []).map((r) => r.token), title, body, { link });
+    const { data } = await supabaseAdmin.from("push_tokens").select("token").limit(5000);
+    const tokens = (data ?? []).map((r) => r.token);
+    const validCount = new Set(tokens.map((t) => t.trim()).filter(isExpoPushToken)).size;
+    const stale = await sendExpoBatch(tokens, title, body, { link });
     if (stale.length) await supabaseAdmin.from("push_tokens").delete().in("token", stale);
+    return { total: tokens.length, sent: Math.max(0, validCount - stale.length), pruned: stale.length };
   } catch (error) {
     console.error("[expo-push] broadcast failed", error);
+    return { total: 0, sent: 0, pruned: 0 };
   }
 }

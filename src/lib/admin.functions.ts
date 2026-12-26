@@ -966,3 +966,54 @@ export const deleteMethod = createServerFn({ method: "POST" })
     await audit(a, "delete_method", "method", data.id);
     return { ok: true };
   });
+
+const BROADCAST_LINKS = new Set(["/", "/(tabs)/langganan", "/(tabs)/tools", "/tool-api-ai", "/tool-claude-reff"]);
+
+export const broadcastInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const a = await requireAdmin(context);
+    const [{ count }, { data: recent }] = await Promise.all([
+      a.db.from("push_tokens").select("id", { count: "exact", head: true }),
+      a.db
+        .from("admin_audit_logs")
+        .select("id, metadata, created_at")
+        .eq("action", "broadcast_push")
+        .order("created_at", { ascending: false })
+        .limit(15),
+    ]);
+    return {
+      deviceCount: count ?? 0,
+      recent: (recent ?? []).map((r) => ({
+        id: r.id,
+        created_at: r.created_at,
+        metadata: (r.metadata ?? {}) as Record<string, unknown>,
+      })),
+    };
+  });
+
+export const sendBroadcastPush = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        title: z.string().trim().min(2, "Judul minimal 2 karakter.").max(80, "Judul maksimal 80 karakter."),
+        body: z.string().trim().min(2, "Pesan minimal 2 karakter.").max(300, "Pesan maksimal 300 karakter."),
+        link: z.string().trim().default("/"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const link = BROADCAST_LINKS.has(data.link) ? data.link : "/";
+    const { pushToAll } = await import("./push.server");
+    const result = await pushToAll(data.title, data.body, link);
+    await audit(a, "broadcast_push", "push", null, {
+      title: data.title,
+      body: data.body,
+      link,
+      sent: result.sent,
+      pruned: result.pruned,
+    });
+    return { ok: true, ...result };
+  });
