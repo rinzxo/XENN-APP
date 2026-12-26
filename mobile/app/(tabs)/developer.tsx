@@ -24,7 +24,8 @@ import { useThemeColors } from '@/lib/theme';
 export default function DeveloperScreen() {
   const c = useThemeColors();
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, bootstrap } = useAuth();
+  const hasDeveloperAccess = Boolean(bootstrap?.customer?.reseller?.capabilities?.developer);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -204,12 +205,24 @@ export default function DeveloperScreen() {
             </View>
           </View>
 
-          {/* API Key Card (exact show/hide, copy, 2-col buttons, Uji Request API Key) */}
+          {/* API Key Card (VIP 300k only) */}
+          {!hasDeveloperAccess ? (
+            <View style={styles.box}>
+              <Text style={styles.boxLabel}>API Key · Khusus Lifetime VIP (Rp300.000)</Text>
+              <Text style={styles.infoText}>
+                Menu Developer &amp; API Reseller (Katalog Auto Create &amp; PPOB) hanya tersedia untuk paket Lifetime VIP Rp300.000. Upgrade untuk membuka API Key dan dokumentasi penuh.
+              </Text>
+              <Pressable
+                onPress={() => router.navigate('/(tabs)/langganan' as never)}
+                style={({ pressed }) => [styles.whiteBtn, pressed && { transform: [{ scale: 0.97 }] }]}>
+                <Text style={styles.whiteBtnText}>Upgrade ke Lifetime VIP (Rp300.000)</Text>
+              </Pressable>
+            </View>
+          ) : (
           <View style={styles.box}>
-            <Text style={styles.boxLabel}>API Key</Text>
+            <Text style={styles.boxLabel}>API Key · Khusus Lifetime VIP</Text>
             <Text style={styles.infoText}>
-              API untuk aplikasi premium dan PPOB. Jaspay dan Auto Create tidak tersedia melalui
-              API. Top up saldo sebelum membeli.
+              Gunakan 1 API Key untuk mengakses Katalog Auto Create (Disney+, Crunchyroll, Prime Video, HBO Max, Deezer, Spotify, Manus, PIA VPN, PopVPN — gratis Rp0 untuk VIP) serta Top Up / PPOB.
             </Text>
 
             {maskedKey ? (
@@ -289,6 +302,7 @@ export default function DeveloperScreen() {
               </View>
             ) : null}
           </View>
+          )}
         </View>
       )}
     </ScrollView>

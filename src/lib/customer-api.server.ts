@@ -889,7 +889,7 @@ export async function handleCustomerAction(action: string, request: Request): Pr
     if (action === "wallet" || action === "create_api_key" || action === "topup") {
       const { membershipState, newApiKey } = await import("./reseller-api.server");
       const { TOPUP_MIN, TOPUP_MAX } = await import("./reseller-rules");
-      const gate = await membershipState(me.id);
+      const gate = await membershipState(me.id, "developer", "developer");
       if (action === "create_api_key" && !gate.allowed) return json({ ok: false, error: gate.code, message: gate.message }, 403);
       if (action === "wallet") {
         const [{ data: c }, { data: k }, { data: ledger }] = await Promise.all([

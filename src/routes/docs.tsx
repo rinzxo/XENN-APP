@@ -54,23 +54,22 @@ function Docs() {
         <header className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-widest">XENSYISME</p>
           <h1 className="text-3xl font-extrabold text-foreground">Dokumentasi API Reseller</h1>
-          <p>Gunakan <b className="text-foreground">1 API Key</b> untuk menyambungkan web store kamu ke layanan XENSYISME yang tersedia: <b className="text-foreground">Aplikasi Premium</b>, <b className="text-foreground">Top Up / PPOB</b> (pulsa, kuota, game, e-wallet). <b className="text-foreground">Jaspay dan seluruh isi Auto Create</b> tidak tersedia melalui API.</p>
+          <p>Gunakan <b className="text-foreground">1 API Key (Khusus Paket Lifetime VIP Rp300.000)</b> untuk menyambungkan web store atau bot kamu ke <b className="text-foreground">Katalog Auto Create</b> (Disney+, Crunchyroll, Prime Video, HBO Max, Deezer, Spotify, Manus, PIA VPN, PopVPN) dan <b className="text-foreground">Top Up / PPOB</b> (pulsa, kuota, game, e-wallet).</p>
         </header>
 
-        <Section title="1. Langkah awal">
+        <Section title="1. Langkah awal (Khusus Lifetime VIP Rp300.000)">
           <ol className="list-decimal space-y-1 pl-5">
-            <li>Berlangganan resmi lewat tombol Berlangganan (akun trial tidak bisa memakai API).</li>
-            <li><b className="text-foreground">Top up saldo terlebih dahulu</b> di menu Developer. Tanpa saldo, semua pembelian lewat API ditolak.</li>
-            <li>Tekan <b className="text-foreground">Buat API Key</b>. Key tetap tersimpan di menu Developer (bisa disembunyikan/ditampilkan) — pasang di server web kamu, jangan taruh di kode browser.</li>
+            <li><b className="text-foreground">Menu Developer hanya tersedia untuk paket Lifetime VIP (Rp300.000).</b> Akun Trial, Gift, maupun paket non-VIP (Rp150.000 / 10 Hari) tidak dapat mengakses API Developer.</li>
+            <li>Untuk produk <b className="text-foreground">Katalog Auto Create</b> (<code>price: 0</code>), pengambilan akun lewat API <b className="text-foreground">tidak memotong saldo</b> (selama stok tersedia). Untuk transaksi <b className="text-foreground">Top Up / PPOB</b>, top up saldo terlebih dahulu di menu Developer.</li>
+            <li>Tekan <b className="text-foreground">Buat API Key</b>. Key tetap tersimpan di menu Developer (bisa disembunyikan/ditampilkan) — pasang di server/bot kamu, jangan taruh di kode browser.</li>
           </ol>
         </Section>
 
         <Section title="2. Cara Kerja Integrasi (Website & Bot)">
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li><b className="text-foreground">Ambil daftar produk dengan metode GET</b> — server website atau bot kamu memanggil <code>GET /products</code>, <code>GET /ppob/products</code>. Tampilkan produk tersebut di web/bot kamu dengan harga jual yang kamu tentukan sendiri.</li>
-            <li><b className="text-foreground">Pembeli bayar ke kamu dulu</b> — proses pembayaran pembeli berlangsung di website/bot kamu sendiri.</li>
-            <li><b className="text-foreground">Buat pesanan dengan metode POST</b> — setelah pembeli lunas, server/bot kamu mengirim <code>POST /orders</code> (Aplikasi Premium), <code>POST /ppob/orders</code> (Top Up/PPOB). Saldo Xensyisme kamu otomatis terpotong sebesar harga modal.</li>
-            <li><b className="text-foreground">Kirim hasil ke pembeli</b> — untuk Aplikasi Premium, akun langsung keluar di respons <code>POST /orders</code>. Untuk PPOB, cek status secara berkala tiap 10–15 detik lewat <code>GET /ppob/orders/{"{id}"}</code> sampai status <code>success</code>. Jika gagal, saldo otomatis kembali.</li>
+            <li><b className="text-foreground">Ambil daftar katalog dengan GET</b> — panggil <code>GET /products</code> untuk melihat semua aplikasi Auto Create yang tersedia beserta stok live, dan <code>GET /ppob/products</code> untuk katalog Top Up/PPOB.</li>
+            <li><b className="text-foreground">Buat akun / pesanan dengan POST</b> — kirim <code>POST /orders</code> dengan <code>product_id</code> dari katalog Auto Create untuk langsung mendapatkan akun (<code>email</code>, <code>password</code>, <code>cookies</code>, <code>link</code>, <code>notes</code>), atau <code>POST /ppob/orders</code> untuk Top Up/PPOB.</li>
+            <li><b className="text-foreground">Kirim hasil ke pengguna</b> — untuk Katalog Auto Create, detail akun langsung keluar di respons <code>POST /orders</code> dan tersimpan di Library. Untuk PPOB, cek status tiap 10–15 detik lewat <code>GET /ppob/orders/{"{id}"}</code> sampai status <code>success</code> (jika gagal atau proses &gt; 20 menit, saldo otomatis kembali).</li>
           </ol>
         </Section>
 
@@ -86,13 +85,12 @@ function Docs() {
           <h3 className="font-semibold text-foreground">A. Cek Saldo (GET)</h3>
           <Code label="GET /balance">{`GET ${BASE}/balance\n\n→ 200\n{ "ok": true, "balance": 25000, "currency": "IDR" }`}</Code>
 
-          <h3 className="font-semibold text-foreground">B. Aplikasi Premium (GET Produk &amp; POST Order)</h3>
-          <Code label="GET /products">{`GET ${BASE}/products\n\n→ 200\n{\n  "ok": true,\n  "products": [\n    {\n      "id": "uuid-produk",\n      "name": "Alight Motion",\n      "description": "Akun private 1 tahun",\n      "package_label": "Private",\n      "duration_label": "1 Tahun",\n      "logo_url": "https://...",\n      "price": 15000,\n      "stock": 12\n    }\n  ]\n}`}</Code>
-          <p><code>price</code> adalah harga modal yang dipotong dari saldo kamu. Harga jual di web kamu atur sendiri.</p>
-          <Code label="POST /orders">{`POST ${BASE}/orders\nContent-Type: application/json\n\n{ "product_id": "uuid-produk", "quantity": 1 }\n\n→ 201\n{\n  "ok": true,\n  "balance": 10000,\n  "order": {\n    "order_code": "API-XXXX",\n    "status": "delivered",\n    "total": 15000,\n    "accounts": [{ "email": "...", "password": "...", "cookies": null, "notes": "" }]\n  }\n}`}</Code>
+          <h3 className="font-semibold text-foreground">B. Katalog Auto Create (GET Katalog &amp; POST Buat Akun)</h3>
+          <Code label="GET /products">{`GET ${BASE}/products\n\n→ 200\n{\n  "ok": true,\n  "products": [\n    {\n      "id": "uuid-aplikasi",\n      "name": "Disney+",\n      "description": "Auto Create akun instan",\n      "package_label": "Auto Create · Gratis Member",\n      "duration_label": "Instan",\n      "logo_url": "https://xensyismesupply.web.id/logos/apps/disney-plus.svg",\n      "price": 0,\n      "stock": 12\n    }\n  ]\n}`}</Code>
+          <p><code>price: 0</code> berarti produk Katalog Auto Create gratis untuk member <b>Lifetime VIP (Rp300.000)</b> selama <code>stock &gt; 0</code>. Jika stok kosong, respons mengembalikan <code>409 OUT_OF_STOCK</code>.</p>
+          <Code label="POST /orders (Ambil / Buat Akun dari Katalog)">{`POST ${BASE}/orders\nContent-Type: application/json\n\n{ "product_id": "uuid-aplikasi", "quantity": 1 }\n\n→ 201\n{\n  "ok": true,\n  "balance": 25000,\n  "order": {\n    "order_code": "API-XXXX",\n    "status": "delivered",\n    "total": 0,\n    "accounts": [{ "email": "...", "password": "...", "cookies": null, "link": null, "notes": "" }]\n  }\n}`}</Code>
           <Code label="GET /orders/{order_code}">{`GET ${BASE}/orders/API-XXXX`}</Code>
-          <p>Semua pembelian Aplikasi Premium via API otomatis tersimpan di Library akun kamu. Setiap akun memiliki <code>email</code>, <code>password</code>, <code>cookies</code>, <code>link</code>, dan <code>notes</code>; data yang tidak tersedia bernilai <code>null</code>. Kirim hasil hanya ke pembeli pesanan tersebut, jangan ke grup publik.</p>
-          <p><code>quantity</code> menerima bilangan bulat 1–1000, tetap dibatasi stok dan saldo. Simpan <code>order_code</code> segera setelah berhasil untuk mengecek kembali lewat GET.</p>
+          <p>Semua akun yang dibuat lewat API otomatis tersimpan di Library akun kamu. Setiap hasil memiliki <code>email</code>, <code>password</code>, <code>cookies</code>, <code>link</code>, dan <code>notes</code> (bernilai <code>null</code> jika tidak ada).</p>
 
           <h3 className="font-semibold text-foreground">C. Top Up &amp; PPOB — Pulsa, Kuota, Game, E-Wallet (GET Produk &amp; POST Order)</h3>
           <p>Filter opsional: <code>category</code> (<code>game</code>, <code>pulsa</code>, <code>data</code>, <code>ewallet</code>) dan <code>search</code> (kata kunci nama/kode).</p>
@@ -101,9 +99,8 @@ function Docs() {
           <Code label="GET /ppob/orders/{id_atau_code}">{`GET ${BASE}/ppob/orders/{id_atau_code}\n\n→ 200\n{ "ok": true, "order": { "id": "uuid", "code": "PPOB-...", "status": "success", "voucher": "SN123456", "refunded": null } }`}</Code>
           <p>Jika transaksi PPOB gagal dari server tujuan, dana otomatis dikembalikan ke Saldo Xensyisme kamu.</p>
 
-          <h3 className="font-semibold text-foreground">D. Fitur yang Tidak Tersedia di Developer</h3>
-          <p><b className="text-foreground">Jaspay dan seluruh isi Auto Create</b> — NF XEN V1, NF XEN V2, Free Nokos Xen, dan Suntik Xen — hanya digunakan melalui menu toko. API key tidak membuka layanan tersebut.</p>
-          <p>GET maupun POST ke <code>/jaspay/*</code>, <code>/auto-create/*</code>, <code>/nf-xen/*</code>, <code>/nf-auto-gen/*</code>, <code>/free-nokos/*</code> dan <code>/suntik-xen/*</code> ditolak dengan <code>403 FORBIDDEN_FEATURE</code> setelah autentikasi API valid. Jangan memakai alamat halaman atau API internal toko untuk integrasi bot/web.</p>
+          <h3 className="font-semibold text-foreground">D. Layanan yang Tetap Diakses Lewat Aplikasi</h3>
+          <p><b className="text-foreground">Jaspay dan tool interaktif</b> — NF XEN (butuh hCaptcha manual), Free Nokos Xen, dan Suntik Xen — tetap digunakan langsung melalui aplikasi Xensyisme. Endpoint <code>/jaspay/*</code>, <code>/nf-xen/*</code>, <code>/free-nokos/*</code>, dan <code>/suntik-xen/*</code> ditolak dengan <code>403 FORBIDDEN_FEATURE</code>.</p>
         </Section>
 
         <Section title="5. Contoh Kode Siap Pakai (Langsung Jalan)">

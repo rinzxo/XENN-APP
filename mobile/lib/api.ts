@@ -31,6 +31,7 @@ export type PlanCapabilities = {
   nf_daily_limit?: number | null;
   methods: boolean;
   gift_passes?: number;
+  developer?: boolean;
 };
 
 export type NfQuotaState = {

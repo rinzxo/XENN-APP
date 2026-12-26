@@ -6,12 +6,13 @@ export type MembershipRow = {
   plan_name_snapshot?: string | null;
   price?: number | null;
 } | null;
-export type MembershipCapability = "auto_create" | "methods" | "gift_passes";
+export type MembershipCapability = "auto_create" | "methods" | "gift_passes" | "developer";
 export type PlanCapabilities = {
   auto_create: boolean;
   nf_daily_limit: number | null;
   methods: boolean;
   gift_passes: number;
+  developer: boolean;
 };
 export type Gate =
   | { allowed: true }
@@ -22,6 +23,7 @@ export const NOT_RESELLER_MESSAGE = "Semua fitur terkunci. Klaim Trial atau berl
 export const AUTO_CREATE_UPGRADE_MESSAGE = "Fitur Auto Create hanya untuk member berlangganan atau Trial aktif.";
 export const METHODS_UPGRADE_MESSAGE = "Fitur Method Eksklusif hanya tersedia untuk paket Lifetime VIP (Rp300.000).";
 export const GIFT_PASSES_UPGRADE_MESSAGE = "Bonus 3 Link Gift hanya tersedia untuk paket Lifetime VIP (Rp300.000).";
+export const DEVELOPER_UPGRADE_MESSAGE = "Menu Developer & API Reseller hanya tersedia untuk paket Lifetime VIP (Rp300.000).";
 export const TOPUP_MIN = 1000;
 export const TOPUP_MAX = 1_000_000;
 
@@ -48,10 +50,10 @@ export function planCapabilities(
   price?: number | null,
 ): PlanCapabilities {
   if (source === "trial" || source === "gift_pass") {
-    return { auto_create: true, nf_daily_limit: NF_DAILY_LIMIT_SHORT, methods: false, gift_passes: 0 };
+    return { auto_create: true, nf_daily_limit: NF_DAILY_LIMIT_SHORT, methods: false, gift_passes: 0, developer: false };
   }
   if (source === "owner") {
-    return { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: YEARLY_GIFT_PASS_COUNT };
+    return { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: YEARLY_GIFT_PASS_COUNT, developer: true };
   }
   const hasVipPrice = typeof price === "number" && price >= 300_000;
   const hasBasicPrice = typeof price === "number" && price > 0 && price < 300_000;
@@ -60,7 +62,7 @@ export function planCapabilities(
   const isBasicName = Boolean(name) && !isVipName && /^lifetime(\s+basic|\s+standar)?$/i.test(name);
 
   if (hasBasicPrice || isBasicName) {
-    return { auto_create: true, nf_daily_limit: null, methods: false, gift_passes: 0 };
+    return { auto_create: true, nf_daily_limit: null, methods: false, gift_passes: 0, developer: false };
   }
   if (hasVipPrice || isVipName || durationDays === null || durationDays === undefined || durationDays >= 365) {
     return {
@@ -68,14 +70,16 @@ export function planCapabilities(
       nf_daily_limit: null,
       methods: true,
       gift_passes: YEARLY_GIFT_PASS_COUNT,
+      developer: true,
     };
   }
-  // Paid plans below VIP (existing 10-day, 1-month, etc.): unlimited create, non-VIP (no Method / Gift Passes)
+  // Paid plans below VIP (existing 10-day, 1-month, etc.): unlimited create, non-VIP (no Method / Gift Passes / Developer)
   return {
     auto_create: true,
     nf_daily_limit: null,
     methods: false,
     gift_passes: 0,
+    developer: false,
   };
 }
 
@@ -97,13 +101,16 @@ export function resellerGate(m: MembershipRow, now: Date, cap?: MembershipCapabi
     if (cap === "gift_passes" && caps.gift_passes <= 0) {
       return { allowed: false, code: "PLAN_UPGRADE_REQUIRED", message: GIFT_PASSES_UPGRADE_MESSAGE };
     }
+    if (cap === "developer" && !caps.developer) {
+      return { allowed: false, code: "PLAN_UPGRADE_REQUIRED", message: DEVELOPER_UPGRADE_MESSAGE };
+    }
   }
   return { allowed: true };
 }
 
 export function membershipCapabilities(m: MembershipRow, now: Date): PlanCapabilities {
   if (!resellerGate(m, now).allowed || !m) {
-    return { auto_create: false, nf_daily_limit: 0, methods: false, gift_passes: 0 };
+    return { auto_create: false, nf_daily_limit: 0, methods: false, gift_passes: 0, developer: false };
   }
   return planCapabilities(m.duration_days, m.source, m.plan_name_snapshot, m.price);
 }

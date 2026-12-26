@@ -113,7 +113,7 @@ async function authenticate(request: Request) {
   if (!k) return { res: err("INVALID_API_KEY", "API key tidak valid.", 401) };
   const { data: ok } = await supabaseAdmin.rpc("hit_rate_limit", { _bucket: `api:${k.id}`, _max: 60, _window_seconds: 60 });
   if (ok === false) return { res: err("RATE_LIMITED", "Terlalu banyak permintaan. Maksimal 60 per menit.", 429) };
-  const gate = await membershipState(k.customer_id, "developer");
+  const gate = await membershipState(k.customer_id, "developer", "developer");
   if (!gate.allowed) return { res: err(gate.code, gate.message, 403) };
   await supabaseAdmin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id);
   return { customerId: k.customer_id };
