@@ -2,6 +2,21 @@ import { z } from "zod";
 
 export const AI_KEY_PREFIX = "xensyi-";
 export const AI_DEFAULT_MODEL = "deepseek-v4.1-flash";
+export const AI_FALLBACK_MODELS = [
+  "deepseek-v4.1-flash",
+  "gemini-4-hydrogen",
+  "gpt-6.3-astra",
+  "claude-5.2-fable",
+  "claude-5.5-opus",
+  "deepseek-v4-pro",
+  "deepseek-uncensored",
+  "glm-5.3-uncensored",
+  "glm-5-3-flash-uncensored",
+  "claude-sonnet-5",
+  "gpt-6-luna",
+  "deepseek-v4-1-flash-1214",
+  "deepseek-v4.1-flash-abliterated",
+] as const;
 
 export const AI_DEFAULTS = {
   dailyQuota: 200,
@@ -64,7 +79,7 @@ export function parseAllowlist(rawEnv: string | undefined, defaultModel = AI_DEF
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!items.length) return [defaultModel];
+  if (!items.length) return [...new Set([defaultModel, ...AI_FALLBACK_MODELS])];
   return [...new Set(items)];
 }
 
@@ -93,14 +108,21 @@ export function parseUpstreamModels(
     seen.add(id);
 
     const rawDesc = typeof r["description"] === "string" ? r["description"].trim() : "";
-    // Strip any accidental mention of upstream domain/brand from descriptions.
-    const cleanDesc = rawDesc && !/elen\.web\.id|elen\s*ai/i.test(rawDesc) ? rawDesc.slice(0, 240) : undefined;
+    // Strip any accidental mention of upstream domain/brand/internal wording from descriptions.
+    const cleanDesc = rawDesc && !/elen\.web\.id|elen\s*ai|upstream/i.test(rawDesc) ? rawDesc.slice(0, 240) : undefined;
     const rawName = typeof r["name"] === "string" && r["name"].trim() && !/elen/i.test(r["name"])
       ? r["name"].trim().slice(0, 80)
       : readableModelName(id);
     const created = typeof r["created"] === "number" && Number.isFinite(r["created"]) ? r["created"] : nowSec;
     const statusStr = typeof r["status"] === "string" ? r["status"].toLowerCase() : "";
-    const available = r["available"] === false || statusStr === "unavailable" || statusStr === "maintenance" ? false : true;
+    const badgeStr = typeof r["badge"] === "string" ? r["badge"].toLowerCase() : "";
+    const available =
+      r["available"] === false ||
+      statusStr === "unavailable" ||
+      statusStr === "maintenance" ||
+      badgeStr === "paused"
+        ? false
+        : true;
 
     out.push({
       id,

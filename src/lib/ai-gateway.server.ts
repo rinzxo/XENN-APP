@@ -21,8 +21,9 @@ function envInt(name: string, fallback: number, min: number, max: number): numbe
 }
 
 export function aiGatewayConfig() {
-  const upstreamBaseUrl = (process.env["UPSTREAM_BASE_URL"] || "").trim().replace(/\/+$/, "");
-  const upstreamApiKey = (process.env["UPSTREAM_API_KEY"] || "free").trim() || "free";
+  const rawBase = (process.env["UPSTREAM_BASE_URL"] || "").trim().replace(/^["']|["']$/g, "").replace(/\/+$/, "");
+  const upstreamBaseUrl = rawBase ? (/\/v1$/i.test(rawBase) ? rawBase : `${rawBase}/v1`) : "";
+  const upstreamApiKey = (process.env["UPSTREAM_API_KEY"] || "free").trim().replace(/^["']|["']$/g, "") || "free";
   const defaultModel = (process.env["AI_DEFAULT_MODEL"] || AI_DEFAULT_MODEL).trim() || AI_DEFAULT_MODEL;
   const rawAllowlist = (process.env["AI_MODEL_ALLOWLIST"] || "").trim();
   const fallbackAllowlist = parseAllowlist(rawAllowlist, defaultModel);
