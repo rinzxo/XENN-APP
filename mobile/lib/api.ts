@@ -336,6 +336,35 @@ export type ClaudeReffItem = {
   created_at: string;
 };
 
+export type AiCatalogModel = {
+  id: string;
+  object: 'model';
+  created: number;
+  owned_by: string;
+  name: string;
+  is_default: boolean;
+  available: boolean;
+  description?: string;
+};
+
+export type AiApiKeyItem = {
+  id: string;
+  key_prefix: string;
+  name: string;
+  is_active: boolean;
+  used_today: number;
+  created_at: string;
+  last_used_at: string | null;
+};
+
+export type AiQuotaInfo = {
+  daily_limit: number;
+  used_today: number;
+  remaining_today: number;
+  rpm_limit: number;
+  max_keys: number;
+};
+
 export const api = {
   bootstrap: (token?: string | null) => customerAction<BootstrapResponse>('bootstrap', {}, token),
   restockFeed: () =>
@@ -559,6 +588,29 @@ export const api = {
       `${API_BASE_URL}/api/public/claude-reff`,
       { method, token, timeoutMs: 20_000 },
     ),
+  aiModels: (refresh = false) =>
+    requestJson<{
+      object: 'list';
+      data: AiCatalogModel[];
+      service_status: 'online' | 'degraded';
+      default_model: string;
+      total: number;
+    }>(`${API_BASE_URL}/api/v1/models${refresh ? '?refresh=1' : ''}`, { method: 'GET', timeoutMs: 20_000 }),
+  aiKeysAction: <T = Record<string, unknown>>(
+    body:
+      | { action: 'list' }
+      | { action: 'create'; name?: string }
+      | { action: 'revoke'; id: string }
+      | { action: 'regenerate'; id: string }
+      | { action: 'test_chat'; model: string; message: string },
+    token?: string | null,
+  ) =>
+    requestJson<T>(`${API_BASE_URL}/api/public/ai-keys`, {
+      method: 'POST',
+      body,
+      token,
+      timeoutMs: body.action === 'test_chat' ? 65_000 : 20_000,
+    }),
   drama: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/drama`, { body, token, timeoutMs: 30_000 }),
   suntikXenServices: (token?: string | null) =>

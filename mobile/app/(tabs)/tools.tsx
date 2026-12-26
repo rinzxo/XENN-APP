@@ -142,6 +142,14 @@ const AUTO_CREATE_TOOLS: ToolEntry[] = [
     requiresAutoCreate: true,
     open: (r) => r.push('/tool-claude-reff' as never),
   },
+  {
+    id: 'api-ai',
+    title: 'API AI',
+    desc: 'Katalog model AI OpenAI-compatible, tes chat, & kelola API key',
+    icon: <SparklesIcon size={20} color="#3DBE9A" />,
+    requiresAutoCreate: true,
+    open: (r) => r.push('/tool-api-ai' as never),
+  },
 ];
 
 export default function ToolsScreen() {

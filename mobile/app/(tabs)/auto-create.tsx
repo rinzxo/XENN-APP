@@ -79,6 +79,13 @@ const ITEMS: AutoItem[] = [
     icon: <SyringeIcon size={22} color="#3DBE9A" />,
     action: (router) => router.push('/tool-smm-v2' as never),
   },
+  {
+    id: 'api-ai',
+    title: 'API AI',
+    desc: 'Katalog model AI OpenAI-compatible, tes chat & API key pribadi.',
+    icon: <SparklesIcon size={22} color="#3DBE9A" />,
+    action: (router) => router.push('/tool-api-ai' as never),
+  },
 ];
 
 export default function AutoCreateScreen() {
