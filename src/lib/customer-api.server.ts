@@ -14,7 +14,7 @@ import { payConfig, payCreate } from "./kasera.server";
 import { accountsTxt, MINIMUM_TOTAL } from "./purchase-rules";
 import { checkOrderWithProvider, syncPendingOrders } from "./orders.server";
 import { publicSupportContacts } from './support-rules';
-import { currentPaidMembership, effectivePlanPrice, membershipCapabilities, nfQuotaExceededMessage, planCapabilities, TRIAL_DAILY_LIMIT } from "./reseller-rules";
+import { computeUpgradePrice, currentPaidMembership, effectivePlanPrice, membershipCapabilities, nfQuotaExceededMessage, planCapabilities, TRIAL_DAILY_LIMIT } from "./reseller-rules";
 import { decodeMethodLink } from "./method-link";
 import { featureClosed, maintenanceMessage } from "./feature-rules";
 import { allowMemoryRateLimit, cached } from "./shared-cache.server";
@@ -354,13 +354,44 @@ export async function handleCustomerAction(action: string, request: Request): Pr
           creator_verified: Boolean(creator.data),
         };
       }
+      let activePaidCredit = 0;
+      if (me && customer?.reseller?.active && !customer.reseller.capabilities?.methods && !customer.reseller.capabilities?.developer) {
+        const { data: paidMem } = await supabaseAdmin
+          .from("reseller_memberships")
+          .select("source")
+          .eq("customer_id", me.id)
+          .eq("status", "active")
+          .not("source", "in", "(trial,gift_pass,owner)")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (paidMem) {
+          const { data: lastSub } = await supabaseAdmin
+            .from("orders")
+            .select("price_snapshot")
+            .eq("customer_id", me.id)
+            .eq("order_type", "reseller_access")
+            .eq("payment_status", "paid")
+            .order("paid_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          activePaidCredit = Number(lastSub?.price_snapshot ?? 0);
+        }
+      }
       return json({
         ok: true,
         settings,
         catalog,
         plans: (plans.data ?? []).map((p) => {
           const finalPrice = effectivePlanPrice(p);
-          return { ...p, final_price: finalPrice, capabilities: planCapabilities(p.duration_days, "subscription", p.name, finalPrice) };
+          const caps = planCapabilities(p.duration_days, "subscription", p.name, p.price);
+          const upg = computeUpgradePrice(finalPrice, activePaidCredit, Boolean(caps.methods || caps.developer || finalPrice > activePaidCredit));
+          return {
+            ...p,
+            final_price: finalPrice,
+            capabilities: caps,
+            ...(upg ? { upgrade_price: upg.upgrade_price, upgrade_credit: upg.upgrade_credit } : {}),
+          };
         }),
         popups: popups.data ?? [],
         channels: channels.data ?? [],
@@ -775,7 +806,37 @@ export async function handleCustomerAction(action: string, request: Request): Pr
       } else {
         const { data: plan } = await supabaseAdmin.from("reseller_plans").select("*").eq("id", p.data.id).eq("is_active", true).maybeSingle();
         if (!plan) return fail("Paket langganan tidak tersedia.");
-        const price = effectivePlanPrice(plan);
+        const basePrice = effectivePlanPrice(plan);
+        const targetCaps = planCapabilities(plan.duration_days, "subscription", plan.name, plan.price);
+        let price = basePrice;
+        let isUpgrade = false;
+        const { data: activeMems } = await supabaseAdmin
+          .from("reseller_memberships")
+          .select("status, expires_at, duration_days, source, plan_name_snapshot")
+          .eq("customer_id", me.id)
+          .eq("status", "active")
+          .order("created_at", { ascending: false });
+        const curMem = currentPaidMembership(activeMems ?? [], new Date());
+        if (curMem && curMem.source !== "trial" && curMem.source !== "gift_pass" && curMem.source !== "owner") {
+          const curCaps = membershipCapabilities(curMem, new Date());
+          if (!curCaps.methods && !curCaps.developer) {
+            const { data: lastSub } = await supabaseAdmin
+              .from("orders")
+              .select("price_snapshot")
+              .eq("customer_id", me.id)
+              .eq("order_type", "reseller_access")
+              .eq("payment_status", "paid")
+              .order("paid_at", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            const paidCredit = Number(lastSub?.price_snapshot ?? 0);
+            const upg = computeUpgradePrice(basePrice, paidCredit, Boolean(targetCaps.methods || targetCaps.developer || basePrice > paidCredit));
+            if (upg) {
+              price = upg.upgrade_price;
+              isUpgrade = true;
+            }
+          }
+        }
         if (price < MINIMUM_TOTAL) return fail("Minimal pembayaran langganan Rp1.000.");
         if (price > 10_000_000) return fail("Total QRIS maksimal Rp10.000.000.");
         const { data: o, error } = await supabaseAdmin
@@ -785,7 +846,7 @@ export async function handleCustomerAction(action: string, request: Request): Pr
             customer_id: me.id,
             order_type: "reseller_access",
             plan_id: plan.id,
-            product_name_snapshot: `Langganan ${plan.name}`,
+            product_name_snapshot: isUpgrade ? `Upgrade ${plan.name}` : `Langganan ${plan.name}`,
             duration_snapshot: plan.duration_days ? `${plan.duration_days} Hari` : "Lifetime",
             price_snapshot: price,
             unit_price_snapshot: price,

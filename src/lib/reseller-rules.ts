@@ -61,10 +61,20 @@ export function planCapabilities(
   const isVipName = /vip|full|bonus|method|admin/i.test(name);
   const isBasicName = Boolean(name) && !isVipName && /^lifetime(\s+basic|\s+standar)?$/i.test(name);
 
+  // Check VIP name first so promo prices (<300k) on "Lifetime VIP" never strip VIP perks.
+  if (isVipName || hasVipPrice) {
+    return {
+      auto_create: true,
+      nf_daily_limit: null,
+      methods: true,
+      gift_passes: YEARLY_GIFT_PASS_COUNT,
+      developer: true,
+    };
+  }
   if (hasBasicPrice || isBasicName) {
     return { auto_create: true, nf_daily_limit: null, methods: false, gift_passes: 0, developer: false };
   }
-  if (hasVipPrice || isVipName || durationDays === null || durationDays === undefined || durationDays >= 365) {
+  if (durationDays === null || durationDays === undefined || durationDays >= 365) {
     return {
       auto_create: true,
       nf_daily_limit: null,
@@ -128,4 +138,18 @@ export const TRIAL_DAILY_LIMIT = 10;
 /** Promo price applies only when it is a real discount below the normal price. */
 export function effectivePlanPrice(plan: { price: number; promo_price: number | null }) {
   return plan.promo_price != null && plan.promo_price > 0 && plan.promo_price < plan.price ? plan.promo_price : plan.price;
+}
+
+/** Calculates difference-only upgrade price for an active paid non-VIP member upgrading to a higher/VIP plan. */
+export function computeUpgradePrice(
+  targetFinalPrice: number,
+  activePaidCredit: number,
+  targetIsHigherTier: boolean,
+): { upgrade_price: number; upgrade_credit: number } | null {
+  if (!targetIsHigherTier || !Number.isFinite(activePaidCredit) || activePaidCredit <= 0) return null;
+  if (!Number.isFinite(targetFinalPrice) || targetFinalPrice <= activePaidCredit) return null;
+  const upgrade_price = Math.max(1000, Math.round(targetFinalPrice - activePaidCredit));
+  const upgrade_credit = Math.max(0, targetFinalPrice - upgrade_price);
+  if (upgrade_credit <= 0) return null;
+  return { upgrade_price, upgrade_credit };
 }

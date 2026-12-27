@@ -330,28 +330,35 @@ export default function LanggananScreen() {
         ) : (
           <View style={styles.planGrid}>
             {plans.map((p) => {
-              const promo = p.final_price < p.price;
+              const isUpgrade = typeof p.upgrade_price === 'number' && p.upgrade_price > 0 && p.upgrade_price < p.final_price;
+              const displayPrice = isUpgrade ? p.upgrade_price! : p.final_price;
+              const promo = !isUpgrade && p.final_price < p.price;
               const d = p.duration_days;
               const caps = p.capabilities ?? {
                 auto_create: true,
                 nf_daily_limit: !d || d >= 365 ? null : d >= 30 ? 50 : 10,
                 methods: !d || d >= 365,
                 gift_passes: !d || d >= 365 ? 3 : 0,
+                developer: !d || d >= 365,
               };
-              const nfLabel =
-                caps.nf_daily_limit === null
-                  ? 'Auto Create Netflix Tanpa Batas'
-                  : `Auto Create Netflix ${caps.nf_daily_limit}x / hari`;
               return (
                 <View key={p.id} style={styles.planCard}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.planName}>{p.name}</Text>
-                    {promo ? <Text style={styles.promoLabel}>PROMO</Text> : null}
+                    {isUpgrade ? (
+                      <Text style={styles.promoLabel}>UPGRADE</Text>
+                    ) : promo ? (
+                      <Text style={styles.promoLabel}>PROMO</Text>
+                    ) : null}
                   </View>
-                  <Text style={styles.planPrice}>{formatIdr(p.final_price)}</Text>
+                  <Text style={styles.planPrice}>{formatIdr(displayPrice)}</Text>
                   <Text style={styles.planDur}>
                     {p.duration_days ? `${p.duration_days} Hari` : 'Lifetime'}
-                    {promo ? ` · ${formatIdr(p.price)}` : ''}
+                    {isUpgrade
+                      ? ` · Potongan ${formatIdr(p.upgrade_credit || 0)} dari paket aktif`
+                      : promo
+                        ? ` · ${formatIdr(p.price)}`
+                        : ''}
                   </Text>
 
                   <View style={styles.planBenefits}>
@@ -365,6 +372,10 @@ export default function LanggananScreen() {
                       ok={Boolean(caps.gift_passes)}
                       text={caps.gift_passes ? `Bonus ${caps.gift_passes} Link Gift untuk Teman` : 'Tanpa Bonus Link Gift'}
                     />
+                    <CheckRow
+                      ok={Boolean(caps.developer)}
+                      text={caps.developer ? 'Akses Menu Developer & API Reseller' : 'Tanpa Akses Developer API'}
+                    />
                   </View>
 
                   <Pressable
@@ -377,7 +388,9 @@ export default function LanggananScreen() {
                     {busyId === p.id ? (
                       <ActivityIndicator color="#101113" size="small" />
                     ) : (
-                      <Text style={styles.planActionText}>Berlangganan</Text>
+                      <Text style={styles.planActionText}>
+                        {isUpgrade ? 'Upgrade (Bayar Selisih)' : 'Berlangganan'}
+                      </Text>
                     )}
                   </Pressable>
                 </View>

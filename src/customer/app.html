@@ -2561,8 +2561,12 @@
             PLANS.forEach(p => {
                 const b = document.createElement('button');
                 b.className = 'store-subscription-plan';
-                const promo = p.final_price < p.price;
-                b.innerHTML = `<span class="store-plan-name">${escapeHtml(p.name)}${promo ? '<small>PROMO</small>' : ''}</span><span class="store-plan-price">${p.native ? escapeHtml(p.price_text) : rupiah(p.final_price)}</span><span class="store-plan-duration">${p.native ? escapeHtml(p.period === 'P1M' ? '1 Bulan · Perpanjang manual' : p.period === 'P3M' ? '3 Bulan · Perpanjang manual' : '1 Tahun · Perpanjang manual') : (p.duration_days ? p.duration_days + ' Hari' : 'Lifetime')}${promo ? ' · <del>' + rupiah(p.price) + '</del>' : ''}</span>${planBenefitsHtml(p)}<span class="store-plan-action">Berlangganan</span>`;
+                const isUpgrade = !p.native && typeof p.upgrade_price === 'number' && p.upgrade_price > 0 && p.upgrade_price < p.final_price;
+                const displayPrice = isUpgrade ? p.upgrade_price : p.final_price;
+                const promo = !isUpgrade && p.final_price < p.price;
+                const badge = isUpgrade ? '<small>UPGRADE</small>' : (promo ? '<small>PROMO</small>' : '');
+                const durExtra = isUpgrade ? ' · Potongan ' + rupiah(p.upgrade_credit || 0) : (promo ? ' · <del>' + rupiah(p.price) + '</del>' : '');
+                b.innerHTML = `<span class="store-plan-name">${escapeHtml(p.name)}${badge}</span><span class="store-plan-price">${p.native ? escapeHtml(p.price_text) : rupiah(displayPrice)}</span><span class="store-plan-duration">${p.native ? escapeHtml(p.period === 'P1M' ? '1 Bulan · Perpanjang manual' : p.period === 'P3M' ? '3 Bulan · Perpanjang manual' : '1 Tahun · Perpanjang manual') : (p.duration_days ? p.duration_days + ' Hari' : 'Lifetime')}${durExtra}</span>${planBenefitsHtml(p)}<span class="store-plan-action">${isUpgrade ? 'Upgrade (Bayar Selisih)' : 'Berlangganan'}</span>`;
                 b.onclick = () => purchasePlan(p, b);
                 list.appendChild(b);
             });

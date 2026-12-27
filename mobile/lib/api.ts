@@ -57,6 +57,8 @@ export type ResellerPlan = {
   price: number;
   promo_price: number | null;
   final_price: number;
+  upgrade_price?: number | null;
+  upgrade_credit?: number | null;
   capabilities?: PlanCapabilities;
 };
 

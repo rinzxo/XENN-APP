@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeUpgradePrice,
   currentPaidMembership,
   effectivePlanPrice,
   membershipCapabilities,
@@ -54,6 +55,15 @@ describe("subscription tier capabilities", () => {
     expect(resellerGate(vip, now, "developer").allowed).toBe(true);
     expect(resellerGate(vip, now, "gift_passes").allowed).toBe(true);
     expect(planCapabilities(null, "owner")).toEqual(expected);
+    // Promo price below 300k on "Lifetime VIP" must NEVER strip VIP perks.
+    expect(planCapabilities(null, "subscription", "Lifetime VIP", 210000)).toEqual(expected);
+  });
+
+  it("calculates difference-only upgrade price when upgrading from paid non-VIP to VIP", () => {
+    expect(computeUpgradePrice(300000, 65000, true)).toEqual({ upgrade_price: 235000, upgrade_credit: 65000 });
+    expect(computeUpgradePrice(210000, 65000, true)).toEqual({ upgrade_price: 145000, upgrade_credit: 65000 });
+    expect(computeUpgradePrice(150000, 150000, true)).toBeNull();
+    expect(computeUpgradePrice(300000, 65000, false)).toBeNull();
   });
 });
 
