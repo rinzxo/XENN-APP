@@ -126,6 +126,23 @@ const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
     in_stock: true,
   },
   {
+    id: 'auto-nfxen-v2',
+    isAutoTool: true,
+    allowFree: false,
+    toolKey: 'nfxen-v2',
+    toolTitle: 'NF XEN V2',
+    name: 'NF XEN V2',
+    description: 'Buat akun / link Netflix berdasarkan pilihan negara secara instan.',
+    package_label: 'Auto Create · Pilih Negara',
+    duration_label: 'Pilih Negara',
+    logo_url: '/logos/apps/netflix.svg',
+    accent_color: '#E50914',
+    price: 0,
+    display_order: -1,
+    stock_count: 1,
+    in_stock: true,
+  },
+  {
     id: 'auto-alight-motion',
     isAutoTool: true,
     allowFree: false,
@@ -275,6 +292,10 @@ export default function HomeScreen() {
       }
       if (item.toolKey === 'chatgpt-claim') {
         router.push('/tool-chatgpt-claim' as never);
+        return;
+      }
+      if (item.toolKey === 'nfxen-v2') {
+        router.push('/tool-nfxen-v2' as never);
         return;
       }
       router.push({

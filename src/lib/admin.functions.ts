@@ -1017,3 +1017,144 @@ export const sendBroadcastPush = createServerFn({ method: "POST" })
     });
     return { ok: true, ...result };
   });
+
+// ================= NF XEN V2 (COUNTRY STOCK) =================
+export const listNfXenV2Admin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const a = await requireAdmin(context);
+    const { data, error } = await (a.db as any).rpc("nfxen_v2_country_summary");
+    if (error) throw new Error("Gagal memuat daftar negara NF XEN V2. Pastikan migrasi 0037 sudah dijalankan.");
+    return {
+      countries: (Array.isArray(data) ? data : []).map((r: any) => ({
+        id: r.id as string,
+        code: r.code as string,
+        name: r.name as string,
+        flag: (r.flag as string) || "",
+        is_active: Boolean(r.is_active),
+        display_order: Number(r.display_order ?? 0),
+        available_count: Number(r.available_count ?? 0),
+        sold_count: Number(r.sold_count ?? 0),
+      })),
+    };
+  });
+
+export const createNfXenV2Country = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        code: z.string().trim().min(2).max(16).transform((s) => s.toUpperCase()),
+        name: z.string().trim().min(2).max(60),
+        flag: z.string().trim().max(12).optional().default(""),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { data: row, error } = await (a.db as any)
+      .from("nfxen_v2_countries")
+      .insert({ code: data.code, name: data.name, flag: data.flag || "", is_active: true })
+      .select("id")
+      .single();
+    if (error) {
+      if (error.code === "23505") throw new Error(`Kode negara "${data.code}" sudah ada.`);
+      throw new Error("Gagal menambah negara.");
+    }
+    await audit(a, "nfxen_v2_add_country", "nfxen_v2_country", row.id, { code: data.code, name: data.name });
+    return { ok: true, id: row.id };
+  });
+
+export const toggleNfXenV2Country = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid, is_active: z.boolean() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { error } = await (a.db as any)
+      .from("nfxen_v2_countries")
+      .update({ is_active: data.is_active })
+      .eq("id", data.id);
+    if (error) throw new Error("Gagal mengubah status negara.");
+    return { ok: true };
+  });
+
+export const deleteNfXenV2Country = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { error } = await (a.db as any).from("nfxen_v2_countries").delete().eq("id", data.id);
+    if (error) throw new Error("Gagal menghapus negara.");
+    await audit(a, "nfxen_v2_delete_country", "nfxen_v2_country", data.id);
+    return { ok: true };
+  });
+
+export const addNfXenV2Stock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        country_id: uuid,
+        stock_type: stockTypeSchema,
+        items: stockItemsSchema,
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const rows: Record<string, unknown>[] = [];
+    for (const item of data.items) {
+      if (data.stock_type === "link") {
+        const link = stockLinkSchema.parse(item.link ?? "");
+        rows.push({
+          country_id: data.country_id,
+          stock_type: "link",
+          enc_link: await encryptText(link),
+          notes: (item.notes || "").trim(),
+        });
+      } else if (data.stock_type === "cookies") {
+        const ck = (item.cookies || "").trim();
+        if (!ck) continue;
+        rows.push({
+          country_id: data.country_id,
+          stock_type: "cookies",
+          enc_cookies: await encryptText(ck),
+          notes: (item.notes || "").trim(),
+        });
+      } else {
+        const email = (item.email || "").trim();
+        const pass = (item.password || "").trim();
+        if (!email || !pass) continue;
+        rows.push({
+          country_id: data.country_id,
+          stock_type: "email_password",
+          email_or_username: email,
+          enc_password: await encryptText(pass),
+          notes: (item.notes || "").trim(),
+        });
+      }
+    }
+    if (!rows.length) throw new Error("Tidak ada item stok valid untuk disimpan.");
+    const { error } = await (a.db as any).from("nfxen_v2_stock").insert(rows);
+    if (error) throw new Error("Gagal menyimpan stok NF XEN V2.");
+    await audit(a, "nfxen_v2_add_stock", "nfxen_v2_country", data.country_id, {
+      stock_type: data.stock_type,
+      count: rows.length,
+    });
+    return { ok: true, added: rows.length };
+  });
+
+export const clearNfXenV2CountryStock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ country_id: uuid }).parse(d))
+  .handler(async ({ context, data }) => {
+    const a = await requireAdmin(context);
+    const { error } = await (a.db as any)
+      .from("nfxen_v2_stock")
+      .delete()
+      .eq("country_id", data.country_id)
+      .eq("status", "available");
+    if (error) throw new Error("Gagal menghapus stok tersedia negara ini.");
+    await audit(a, "nfxen_v2_clear_stock", "nfxen_v2_country", data.country_id);
+    return { ok: true };
+  });

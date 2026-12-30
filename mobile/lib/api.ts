@@ -368,6 +368,28 @@ export type AiQuotaInfo = {
   max_keys: number;
 };
 
+export type NfXenV2Country = {
+  id: string;
+  code: string;
+  name: string;
+  flag: string;
+  available_count: number;
+  in_stock: boolean;
+};
+
+export type NfXenV2Result = {
+  id: string;
+  country_code: string;
+  country_name: string;
+  country_flag: string;
+  stock_type: 'link' | 'email_password' | 'cookies';
+  email: string | null;
+  password: string | null;
+  cookies: string | null;
+  link: string | null;
+  notes: string;
+};
+
 export const api = {
   bootstrap: (token?: string | null) => customerAction<BootstrapResponse>('bootstrap', {}, token),
   restockFeed: () =>
@@ -614,6 +636,16 @@ export const api = {
       token,
       timeoutMs: body.action === 'test_chat' ? 65_000 : 20_000,
     }),
+  nfXenV2Countries: (token?: string | null) =>
+    requestJson<{ ok: true; countries: NfXenV2Country[]; quota?: NfQuotaState }>(
+      `${API_BASE_URL}/api/public/nfxen-v2`,
+      { method: 'GET', token, timeoutMs: 20_000 },
+    ),
+  nfXenV2Create: (countryId: string, token?: string | null) =>
+    requestJson<{ ok: boolean; code?: string; error?: string; result?: NfXenV2Result; quota?: NfQuotaState }>(
+      `${API_BASE_URL}/api/public/nfxen-v2`,
+      { method: 'POST', body: { country_id: countryId }, token, timeoutMs: 25_000 },
+    ),
   drama: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/drama`, { body, token, timeoutMs: 30_000 }),
   suntikXenServices: (token?: string | null) =>

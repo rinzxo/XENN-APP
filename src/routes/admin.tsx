@@ -11,6 +11,7 @@ import logoAsset from "@/assets/xensyisme-logo.png.asset.json";
 import { SupportContacts } from '@/components/admin/support-contacts';
 import { ReferralAdmin } from '@/components/admin/referrals';
 import { MethodsAdmin } from '@/components/admin/methods';
+import { NfXenV2Admin } from '@/components/admin/nfxen-v2-admin';
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/admin")({
 
 const MENU = [
   ["overview", "Overview"], ["catalog", "Katalog Aplikasi"], ["stock", "Stok Aplikasi"], ["stock-delete", "Hapus Stok"],
+  ["nfxen-v2", "NF XEN V2 (Negara)"],
   ["prices", "Harga Aplikasi"], ["resellers", "Data Reseller"], ["kick", "Kick / Cabut Reseller"], ["codes", "Trial & Gift Langganan"],
   ["orders", "Data Transaksi"], ["methods", "Method (1 Tahun)"], ["popups", "Popup / Banner"], ["broadcast", "Broadcast Notif"], ["channels", "Link Saluran WhatsApp"], ["library", "Data Library"],
   ["settings", "Pengaturan"], ["referrals", "Referral & Kreator"], ["support", "CS Admin / Tambah CS"], ["admins", "Data Admin / Tambah Admin"], ["audit", "Audit Log"],
@@ -133,6 +135,7 @@ function Dashboard({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   const view: Record<Tab, React.ReactNode> = {
     overview: <S.Overview />, catalog: <S.Catalog />, stock: <S.StockAdd />, "stock-delete": <S.StockDelete />,
+    "nfxen-v2": <NfXenV2Admin />,
     prices: <S.Prices />, resellers: <S.Resellers />, kick: <S.Resellers kickMode />, codes: <S.Codes />,
     orders: <S.Transactions />, methods: <MethodsAdmin />, popups: <S.Popups />, broadcast: <S.BroadcastPush />, channels: <S.Channels />, library: <S.LibraryData />,
     settings: <S.Settings />, referrals: <ReferralAdmin />, support: <SupportContacts />, admins: <S.Admins />, audit: <S.Audit />,

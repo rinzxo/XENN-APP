@@ -136,6 +136,7 @@ export default function RootLayout() {
               <Stack.Screen name="tool-claude-reff" options={{ title: 'Auto Hash Claude' }} />
               <Stack.Screen name="tool-chatgpt-claim" options={{ title: 'ChatGPT' }} />
               <Stack.Screen name="tool-api-ai" options={{ title: 'API AI' }} />
+              <Stack.Screen name="tool-nfxen-v2" options={{ title: 'NF XEN V2' }} />
               <Stack.Screen name="tool-webview" options={{ title: 'Tools Xensyisme' }} />
             </Stack>
             <XensySplash />
