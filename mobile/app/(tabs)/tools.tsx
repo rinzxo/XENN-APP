@@ -46,6 +46,13 @@ const MEMBER_TOOLS: ToolEntry[] = [
       } as never),
   },
   {
+    id: 'cookie-convert-v3',
+    title: 'Cookie Convert V3',
+    desc: 'Parse Netscape & Convert cookie Netflix ke NFToken (PC, Android, TV)',
+    icon: <SwapIcon size={20} color="#3DBE9A" />,
+    open: (r) => r.push('/tool-cookie-convert-v3' as never),
+  },
+  {
     id: 'temp-mail',
     title: 'Generator Email',
     desc: 'Email sementara & baca kotak masuk otomatis',

@@ -390,6 +390,13 @@ export type NfXenV2Result = {
   notes: string;
 };
 
+export type NfConvertV3Response = {
+  ok: true;
+  rawCookie?: string;
+  token: string | null;
+  links: { pc: string | null; android: string | null; tv: string | null };
+};
+
 export const api = {
   bootstrap: (token?: string | null) => customerAction<BootstrapResponse>('bootstrap', {}, token),
   restockFeed: () =>
@@ -646,6 +653,19 @@ export const api = {
       `${API_BASE_URL}/api/public/nfxen-v2`,
       { method: 'POST', body: { country_id: countryId }, token, timeoutMs: 25_000 },
     ),
+  nfConvertV3: (
+    body:
+      | { mode: 'convert'; cookie: string }
+      | { mode: 'netscape'; netscape: string }
+      | { mode: 'netscape_convert'; netscape: string },
+    token?: string | null,
+  ) =>
+    requestJson<NfConvertV3Response>(`${API_BASE_URL}/api/public/nf-convert-v3`, {
+      method: 'POST',
+      body,
+      token,
+      timeoutMs: 30_000,
+    }),
   drama: <T = Record<string, unknown>>(body: Record<string, unknown>, token?: string | null) =>
     requestJson<T>(`${API_BASE_URL}/api/public/drama`, { body, token, timeoutMs: 30_000 }),
   suntikXenServices: (token?: string | null) =>
