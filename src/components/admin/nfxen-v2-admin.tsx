@@ -1,8 +1,20 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import * as A from "@/lib/admin.functions";
 import { parseBulkStockCookies, parseBulkStockLinks } from "@/lib/stock-rules";
-import { PageHeader, Pill, Spin, run, useLoad } from "./kit";
+import { PageHeader, Pill, Spin, errMsg } from "./kit";
+
+async function run<T>(p: Promise<T>, okMsg?: string): Promise<T | null> {
+  try {
+    const r = await p;
+    if (okMsg) toast.success(okMsg);
+    return r;
+  } catch (e) {
+    toast.error(errMsg(e));
+    return null;
+  }
+}
 
 type StockMode = "link" | "email_password" | "cookies";
 
@@ -30,7 +42,32 @@ export function NfXenV2Admin() {
   const addStockFn = useServerFn(A.addNfXenV2Stock);
   const clearStockFn = useServerFn(A.clearNfXenV2CountryStock);
 
-  const { data, loading, reload } = useLoad(() => loadFn(), []);
+  const [data, setData] = useState<{
+    countries: {
+      id: string;
+      code: string;
+      name: string;
+      flag: string;
+      is_active: boolean;
+      display_order: number;
+      available_count: number;
+      sold_count: number;
+    }[];
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    loadFn()
+      .then((res) => setData(res))
+      .catch((e) => toast.error(errMsg(e)))
+      .finally(() => setLoading(false));
+  }, [loadFn]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
   const countries = data?.countries ?? [];
 
   // Add Country form
@@ -68,7 +105,7 @@ export function NfXenV2Admin() {
       <PageHeader
         title="NF XEN V2 — Negara & Stok"
         desc="Tambah negara, pantau stok tersedia per negara, dan isi stok secara bulk (Link, Email:Password, atau Cookies)."
-        right={
+        action={
           <div className="flex items-center gap-2">
             <Pill t="gray">{countries.length} Negara</Pill>
             <Pill t="green">Total Stok: {totalAvailable}</Pill>
