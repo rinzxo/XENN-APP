@@ -54,12 +54,18 @@ export const Route = createFileRoute('/api/public/rinz-finance')({
           rinz_share_idr: 0,
         });
 
+        const url = new URL(request.url);
+        const rawFrom = url.searchParams.get('from') || '';
+        const rawTo = url.searchParams.get('to') || '';
+        const hasRange = /^\d{4}-\d{2}-\d{2}$/.test(rawFrom) && /^\d{4}-\d{2}-\d{2}$/.test(rawTo);
+
         const buckets = {
           all_time: emptyBucket(),
           this_year: emptyBucket(),
           this_month: emptyBucket(),
           today: emptyBucket(),
         };
+        const customRange = hasRange ? emptyBucket() : undefined;
 
         const addOrder = (b: ReturnType<typeof emptyBucket>, gross: number) => {
           const share = Math.round(gross * XENN_SHARE_RATE);
@@ -81,6 +87,7 @@ export const Route = createFileRoute('/api/public/rinz-finance')({
           if (wibYear === thisYearStr) addOrder(buckets.this_year, gross);
           if (wibMonth === thisMonthStr) addOrder(buckets.this_month, gross);
           if (wibDay === todayStr) addOrder(buckets.today, gross);
+          if (customRange && wibDay >= rawFrom && wibDay <= rawTo) addOrder(customRange, gross);
         }
 
         return Response.json(
@@ -91,6 +98,7 @@ export const Route = createFileRoute('/api/public/rinz-finance')({
             profit_source: '15% dari Langganan XENN PROJECT',
             currency: 'IDR',
             ...buckets,
+            ...(customRange ? { custom_range: customRange } : {}),
             updated_at: new Date().toISOString(),
           },
           { status: 200, headers: { 'cache-control': 'no-store' } }
