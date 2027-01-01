@@ -202,7 +202,7 @@ const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
     toolKey: 'chatgpt-v2-plus',
     toolTitle: 'ChatGPT V2 Plus',
     name: 'ChatGPT V2 Plus',
-    description: 'Klaim promo ChatGPT Plus 1 bulan gratis (akun baru · Google Pay/VCC).',
+    description: 'Promo ChatGPT Plus 1 bulan gratis (tergantung kelayakan akun, akun lama biasanya lebih sering dapat · tersedia tombol Salin Link untuk Chrome).',
     package_label: 'Claim Promo · ChatGPT Plus',
     duration_label: '1 Bulan Gratis',
     logo_url: '/logos/apps/chatgpt.svg',

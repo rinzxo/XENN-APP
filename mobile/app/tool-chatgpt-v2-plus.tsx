@@ -8,9 +8,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckCircle2, ExternalLink } from 'lucide-react-native';
+import { Check, CheckCircle2, Copy, ExternalLink } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { showNotice } from '@/lib/notify';
 import { useThemeColors } from '@/lib/theme';
@@ -20,10 +21,10 @@ const CHATGPT_V2_PLUS_URL =
   'https://chatgpt.com/?cta_tab=personal&highlight_plan=plus&promo_campaign=plus-1-month-free#pricing';
 
 const STEPS = [
-  'Usahakan ChatGPT pakai akun baru',
-  'Klik tombol Claim di bawah',
-  'Pilih paket ChatGPT Plus (promo 1 bulan gratis)',
-  'Bayar pakai Google Pay / VCC',
+  'Kelayakan promo ChatGPT Plus 1 bulan gratis tergantung masing-masing akun — biasanya akun lama lebih sering kebagian promo.',
+  'Klik tombol Claim Plus di bawah. Jika otomatis terlempar ke aplikasi ChatGPT, klik Salin Link lalu tempel langsung di browser Chrome.',
+  'Pilih paket ChatGPT Plus (promo 1 bulan gratis) apabila tersedia di akun Anda.',
+  'Selesaikan pembayaran menggunakan Google Pay / VCC.',
 ];
 
 export default function ToolChatGptV2PlusScreen() {
@@ -32,6 +33,7 @@ export default function ToolChatGptV2PlusScreen() {
   const router = useRouter();
   const { bootstrap } = useAuth();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const canAccess = Boolean(bootstrap?.customer?.reseller?.capabilities?.auto_create);
 
@@ -41,6 +43,17 @@ export default function ToolChatGptV2PlusScreen() {
       await Linking.openURL(CHATGPT_V2_PLUS_URL);
     } catch {
       showNotice('Gagal', 'Tidak dapat membuka link ChatGPT V2 Plus.');
+    }
+  }
+
+  async function copyOfferLink() {
+    try {
+      await Clipboard.setStringAsync(CHATGPT_V2_PLUS_URL);
+      setCopied(true);
+      showNotice('Disalin', 'Link promo disalin. Tempel langsung di browser Chrome.');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showNotice('Gagal', 'Tidak dapat menyalin link.');
     }
   }
 
@@ -73,7 +86,7 @@ export default function ToolChatGptV2PlusScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: c.text }]}>ChatGPT V2 Plus</Text>
             <Text style={[styles.subtitle, { color: c.muted }]}>
-              Klaim promo ChatGPT Plus 1 bulan gratis sesuai cara penggunaan di bawah ini.
+              Promo Plus 1 bulan gratis (tergantung akun, akun lama biasanya lebih sering dapat).
             </Text>
           </View>
         </View>
@@ -97,6 +110,21 @@ export default function ToolChatGptV2PlusScreen() {
               <Text style={styles.whiteBtnText}>Claim Plus</Text>
             </View>
           </Pressable>
+
+          <Pressable
+            onPress={() => void copyOfferLink()}
+            style={({ pressed }) => [
+              styles.copyBtn,
+              { borderColor: c.border },
+              pressed && { opacity: 0.85 },
+            ]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {copied ? <Check size={16} color="#10A37F" /> : <Copy size={16} color={c.text} />}
+              <Text style={[styles.copyBtnText, { color: c.text }]}>
+                {copied ? 'Link Disalin!' : 'Salin Link (Tempel di Chrome)'}
+              </Text>
+            </View>
+          </Pressable>
         </View>
       </ScrollView>
 
@@ -109,7 +137,7 @@ export default function ToolChatGptV2PlusScreen() {
           <View style={[styles.modalCard, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Text style={[styles.modalTitle, { color: c.text }]}>Siap Claim?</Text>
             <Text style={[styles.modalDesc, { color: c.muted }]}>
-              Pastikan sudah menyiapkan akun ChatGPT baru dan Google Pay / VCC sebelum melanjutkan.
+              Promo tergantung kelayakan akun (akun lama biasanya lebih sering dapat). Jika terlempar ke aplikasi ChatGPT, gunakan tombol Salin Link lalu tempel di Chrome.
             </Text>
             <View style={styles.modalActions}>
               <Pressable
@@ -150,6 +178,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   whiteBtnText: { color: '#101113', fontSize: 14, fontWeight: '800' },
+  copyBtn: {
+    backgroundColor: '#202125',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copyBtnText: { fontSize: 13, fontWeight: '700' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.75)',
