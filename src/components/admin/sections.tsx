@@ -647,7 +647,12 @@ export function Resellers({ kickMode }: { kickMode?: boolean }) {
 // ================= TRIAL ACCESS =================
 function GiftSubscription() {
   const gift = useServerFn(A.giftSubscription);
-  const [form, setForm] = useState({ target: "", days: 7, note: "" });
+  const [form, setForm] = useState<{ target: string; days: number; tier: "reguler" | "vip"; note: string }>({
+    target: "",
+    days: 7,
+    tier: "reguler",
+    note: "",
+  });
   const [busy, setBusy] = useState(false);
   const presets = [
     { label: "7 Hari", days: 7 },
@@ -657,18 +662,55 @@ function GiftSubscription() {
     { label: "Lifetime (∞)", days: 0 },
   ];
   const isLifetime = form.days === 0;
+  const isVip = form.tier === "vip";
   return (
     <form className="x-card grid gap-3 sm:grid-cols-3" onSubmit={async (e) => {
       e.preventDefault();
       setBusy(true);
       const r = await run(gift({ data: form }));
       setBusy(false);
-      if (r) { toast.success(`Langganan diberikan ke ${r.name}${r.expires_at ? " sampai " + fmt(r.expires_at) : " (Lifetime)"}`); setForm({ ...form, target: "" }); }
+      if (r) {
+        const tierText = r.tier === "vip" ? "VIP" : "Reguler";
+        toast.success(`Langganan ${tierText} diberikan ke ${r.name}${r.expires_at ? " sampai " + fmt(r.expires_at) : " (Lifetime)"}`);
+        setForm({ ...form, target: "" });
+      }
     }}>
-      <div className="sm:col-span-3 space-y-2">
+      <div className="sm:col-span-3 space-y-2.5">
         <div>
           <h3 className="text-sm font-bold">Gift Langganan / Lifetime ke User</h3>
-          <p className="text-xs text-muted-foreground">Masukkan email user atau ID user (8 karakter dari Profil user). Pilih preset durasi atau klik <b>Lifetime (∞)</b>. Jika user masih aktif, hari ditambahkan ke masa aktifnya.</p>
+          <p className="text-xs text-muted-foreground">Masukkan email user atau ID user (8 karakter dari Profil user). Pilih tipe paket (<b>Reguler</b> atau <b>VIP</b>) dan durasi. Jika user masih aktif, hari ditambahkan ke masa aktifnya.</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setForm((f) => ({ ...f, tier: "reguler" }))}
+            className={`rounded-xl border p-3 text-left transition ${
+              !isVip
+                ? "border-white bg-white/10 text-white"
+                : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold">Reguler (setara Rp65k)</span>
+              <span className="rounded-md bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">Non-VIP</span>
+            </div>
+            <p className="mt-1 text-[11px] text-zinc-400">Unlimited Auto Create · Tanpa Method Eksklusif, Developer API &amp; Bonus 3 Link Gift.</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setForm((f) => ({ ...f, tier: "vip" }))}
+            className={`rounded-xl border p-3 text-left transition ${
+              isVip
+                ? "border-emerald-400 bg-emerald-500/15 text-emerald-200"
+                : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold">VIP (setara Rp300k)</span>
+              <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">Full VIP</span>
+            </div>
+            <p className="mt-1 text-[11px] text-zinc-400">Unlimited Auto Create + Method Eksklusif + Developer API + Bonus 3 Link Gift.</p>
+          </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {presets.map((p) => (
@@ -692,7 +734,7 @@ function GiftSubscription() {
       <div><label className="x-label">Email / ID User</label><input required className="x-input" placeholder="nama@gmail.com atau 801E7B46" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></div>
       <div><label className="x-label">Berapa Hari {isLifetime ? "(Lifetime)" : ""}</label><input required type="number" min={0} max={3650} className="x-input" value={form.days} onChange={(e) => setForm({ ...form, days: Math.max(0, Math.round(Number(e.target.value)) || 0) })} /></div>
       <div><label className="x-label">Catatan (opsional)</label><input className="x-input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-      <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Memberi Langganan...</> : isLifetime ? "Gift Lifetime ke User" : `Gift ${form.days} Hari ke User`}</button>
+      <button disabled={busy} className="x-btn-primary sm:col-span-3">{busy ? <><Spin /> Memberi Langganan...</> : isLifetime ? `Gift ${isVip ? "VIP" : "Reguler"} Lifetime ke User` : `Gift ${isVip ? "VIP" : "Reguler"} ${form.days} Hari ke User`}</button>
     </form>
   );
 }

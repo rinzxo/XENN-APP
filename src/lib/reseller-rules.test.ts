@@ -59,6 +59,17 @@ describe("subscription tier capabilities", () => {
     expect(planCapabilities(null, "subscription", "Lifetime VIP", 210000)).toEqual(expected);
   });
 
+  it("admin gift tier separates Reguler (65k-like) and VIP (300k-like) across all durations", () => {
+    const regulerCaps = { auto_create: true, nf_daily_limit: null, methods: false, gift_passes: 0, developer: false };
+    const vipCaps = { auto_create: true, nf_daily_limit: null, methods: true, gift_passes: 3, developer: true };
+    expect(planCapabilities(30, "gift", "Gift Reguler 30 Hari")).toEqual(regulerCaps);
+    expect(planCapabilities(365, "gift", "Gift Reguler 365 Hari")).toEqual(regulerCaps);
+    expect(planCapabilities(null, "gift", "Gift Reguler Lifetime")).toEqual(regulerCaps);
+    expect(planCapabilities(7, "gift", "Gift VIP 7 Hari")).toEqual(vipCaps);
+    expect(planCapabilities(30, "gift", "Gift VIP 30 Hari")).toEqual(vipCaps);
+    expect(planCapabilities(null, "gift", "Gift VIP Lifetime")).toEqual(vipCaps);
+  });
+
   it("calculates difference-only upgrade price when upgrading from paid non-VIP to VIP", () => {
     expect(computeUpgradePrice(300000, 65000, true)).toEqual({ upgrade_price: 235000, upgrade_credit: 65000 });
     expect(computeUpgradePrice(210000, 65000, true)).toEqual({ upgrade_price: 145000, upgrade_credit: 65000 });

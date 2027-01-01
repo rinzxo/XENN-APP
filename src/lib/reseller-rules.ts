@@ -59,7 +59,10 @@ export function planCapabilities(
   const hasBasicPrice = typeof price === "number" && price > 0 && price < 300_000;
   const name = (planName || "").trim();
   const isVipName = /vip|full|bonus|method|admin/i.test(name);
-  const isBasicName = Boolean(name) && !isVipName && /^lifetime(\s+basic|\s+standar)?$/i.test(name);
+  const isBasicName =
+    Boolean(name) &&
+    !isVipName &&
+    (/^lifetime(\s+basic|\s+standar)?$/i.test(name) || /\b(reguler|regular|basic|standar)\b/i.test(name));
 
   // Check VIP name first so promo prices (<300k) on "Lifetime VIP" never strip VIP perks.
   if (isVipName || hasVipPrice) {

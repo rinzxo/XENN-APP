@@ -15,6 +15,7 @@ import { checkOrderWithProvider } from "./orders.server";
 
 import { stockItemsSchema, stockLinkSchema, stockTypeSchema } from "./stock-rules";
 import { featureSchema } from "./feature-rules";
+import { planCapabilities } from "./reseller-rules";
 
 const uuid = z.string().uuid();
 
@@ -481,7 +482,14 @@ export const reactivateReseller = createServerFn({ method: "POST" }).middleware(
 // ---------- gift subscription ----------
 export const giftSubscription = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ target: z.string().trim().min(3).max(120), days: z.number().int().min(0).max(3650), note: z.string().max(200).default("") }).parse(d),
+    z
+      .object({
+        target: z.string().trim().min(3).max(120),
+        days: z.number().int().min(0).max(3650),
+        tier: z.enum(["reguler", "vip"]).default("reguler"),
+        note: z.string().max(200).default(""),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     const a = await requireAdmin(context);
@@ -493,18 +501,33 @@ export const giftSubscription = createServerFn({ method: "POST" }).middleware([r
     if (rows.length > 1) throw new Error("Lebih dari satu user cocok. Pakai email atau ID lengkap.");
     const c = rows[0]!;
     const now = new Date();
-    const { data: cur } = await a.db.from("reseller_memberships").select("expires_at").eq("customer_id", c.id).eq("status", "active").neq("source", "trial").order("created_at", { ascending: false }).limit(1);
-    if (cur?.[0] && cur[0].expires_at === null) throw new Error("User ini sudah punya langganan lifetime.");
+    const { data: cur } = await a.db
+      .from("reseller_memberships")
+      .select("expires_at, duration_days, source, plan_name_snapshot")
+      .eq("customer_id", c.id)
+      .eq("status", "active")
+      .neq("source", "trial")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (cur?.[0] && cur[0].expires_at === null) {
+      const curIsVip = planCapabilities(cur[0].duration_days, cur[0].source, cur[0].plan_name_snapshot).methods;
+      if (curIsVip) throw new Error("User ini sudah punya langganan Lifetime VIP.");
+      if (data.tier !== "vip" || data.days !== 0) {
+        throw new Error("User ini sudah punya langganan lifetime. Pilih VIP + Lifetime (∞) untuk upgrade ke VIP.");
+      }
+    }
     const base = cur?.[0]?.expires_at && new Date(cur[0].expires_at) > now ? new Date(cur[0].expires_at) : now;
     const expires = data.days === 0 ? null : new Date(base.getTime() + data.days * 86400_000).toISOString();
+    const tierLabel = data.tier === "vip" ? "VIP" : "Reguler";
+    const planName = data.days === 0 ? `Gift ${tierLabel} Lifetime` : `Gift ${tierLabel} ${data.days} Hari`;
     const { data: m, error } = await a.db.from("reseller_memberships").insert({
-      customer_id: c.id, plan_name_snapshot: data.days === 0 ? "Gift Lifetime" : `Gift ${data.days} Hari`, duration_days: data.days || null,
+      customer_id: c.id, plan_name_snapshot: planName, duration_days: data.days || null,
       source: "gift", status: "active", starts_at: now.toISOString(), expires_at: expires,
     }).select("id").single();
     if (error || !m) throw new Error("Gagal memberi langganan.");
     await a.db.from("reseller_status_history").insert({ membership_id: m.id, action: "gifted", reason: data.note || null, admin_id: a.adminId });
-    await audit(a, "gift_subscription", "reseller_membership", m.id, { customer_id: c.id, days: data.days });
-    return { name: c.display_name, email: c.email, expires_at: expires };
+    await audit(a, "gift_subscription", "reseller_membership", m.id, { customer_id: c.id, days: data.days, tier: data.tier });
+    return { name: c.display_name, email: c.email, expires_at: expires, tier: data.tier };
   });
 
 // ---------- trial access ----------

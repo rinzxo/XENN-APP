@@ -24,23 +24,33 @@ import { Route as SupportIndexRouteImport } from './routes/support.index'
 import { Route as SupportThreadIdRouteImport } from './routes/support.$threadId'
 import { Route as ToolsAiImageRouteImport } from './routes/tools.ai-image'
 import { Route as ToolsAmXenRouteImport } from './routes/tools.am-xen'
+import { Route as ToolsChatgptClaimRouteImport } from './routes/tools.chatgpt-claim'
+import { Route as ToolsChatgptV2PlusRouteImport } from './routes/tools.chatgpt-v2-plus'
+import { Route as ToolsClaudeReffRouteImport } from './routes/tools.claude-reff'
 import { Route as ToolsCookieConvertV2RouteImport } from './routes/tools.cookie-convert-v2'
+import { Route as ToolsCookieConvertV3RouteImport } from './routes/tools.cookie-convert-v3'
 import { Route as ToolsEmailquRouteImport } from './routes/tools.emailqu'
 import { Route as ToolsFreeNokosRouteImport } from './routes/tools.free-nokos'
 import { Route as ToolsNfAutoGenRouteImport } from './routes/tools.nf-auto-gen'
 import { Route as ToolsNfConverterRouteImport } from './routes/tools.nf-converter'
 import { Route as ToolsNfXenRouteImport } from './routes/tools.nf-xen'
+import { Route as ToolsNfxenV2RouteImport } from './routes/tools.nfxen-v2'
+import { Route as ToolsSmmV2RouteImport } from './routes/tools.smm-v2'
 import { Route as ToolsSuntikXenRouteImport } from './routes/tools.suntik-xen'
 import { Route as ToolsTempMailRouteImport } from './routes/tools.temp-mail'
 import { Route as ApiAdminMethodUploadRouteImport } from './routes/api/admin/method-upload'
 import { Route as ApiPublicAiImageRouteImport } from './routes/api/public/ai-image'
+import { Route as ApiPublicAiKeysRouteImport } from './routes/api/public/ai-keys'
 import { Route as ApiPublicAmXenRouteImport } from './routes/api/public/am-xen'
+import { Route as ApiPublicClaudeReffRouteImport } from './routes/api/public/claude-reff'
 import { Route as ApiPublicDramaRouteImport } from './routes/api/public/drama'
 import { Route as ApiPublicEmailquRouteImport } from './routes/api/public/emailqu'
 import { Route as ApiPublicFreeNokosRouteImport } from './routes/api/public/free-nokos'
 import { Route as ApiPublicJaspayRouteImport } from './routes/api/public/jaspay'
 import { Route as ApiPublicNfAutoGenRouteImport } from './routes/api/public/nf-auto-gen'
+import { Route as ApiPublicNfConvertV3RouteImport } from './routes/api/public/nf-convert-v3'
 import { Route as ApiPublicNfXenRouteImport } from './routes/api/public/nf-xen'
+import { Route as ApiPublicNfxenV2RouteImport } from './routes/api/public/nfxen-v2'
 import { Route as ApiPublicPlayBillingRouteImport } from './routes/api/public/play-billing'
 import { Route as ApiPublicPlayRtdnRouteImport } from './routes/api/public/play-rtdn'
 import { Route as ApiPublicPpobRouteImport } from './routes/api/public/ppob'
@@ -49,11 +59,14 @@ import { Route as ApiPublicRinzFinanceRouteImport } from './routes/api/public/ri
 import { Route as ApiPublicSuntikXenRouteImport } from './routes/api/public/suntik-xen'
 import { Route as ApiPublicSupportChatRouteImport } from './routes/api/public/support-chat'
 import { Route as ApiPublicTempMailRouteImport } from './routes/api/public/temp-mail'
+import { Route as ApiV1ModelsRouteImport } from './routes/api/v1/models'
 import { Route as ApiPublicCActionRouteImport } from './routes/api/public/c.$action'
 import { Route as ApiPublicIconIdRouteImport } from './routes/api/public/icon.$id'
 import { Route as ApiPublicMediaSplatRouteImport } from './routes/api/public/media.$'
 import { Route as ApiPublicOtaManifestRouteImport } from './routes/api/public/ota.manifest'
 import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1.$'
+import { Route as ApiPublicWebhookClaudeLinkRouteImport } from './routes/api/public/webhook.claude-link'
+import { Route as ApiV1ChatCompletionsRouteImport } from './routes/api/v1/chat.completions'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 
@@ -132,9 +145,29 @@ const ToolsAmXenRoute = ToolsAmXenRouteImport.update({
   path: '/tools/am-xen',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsChatgptClaimRoute = ToolsChatgptClaimRouteImport.update({
+  id: '/tools/chatgpt-claim',
+  path: '/tools/chatgpt-claim',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsChatgptV2PlusRoute = ToolsChatgptV2PlusRouteImport.update({
+  id: '/tools/chatgpt-v2-plus',
+  path: '/tools/chatgpt-v2-plus',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsClaudeReffRoute = ToolsClaudeReffRouteImport.update({
+  id: '/tools/claude-reff',
+  path: '/tools/claude-reff',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsCookieConvertV2Route = ToolsCookieConvertV2RouteImport.update({
   id: '/tools/cookie-convert-v2',
   path: '/tools/cookie-convert-v2',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsCookieConvertV3Route = ToolsCookieConvertV3RouteImport.update({
+  id: '/tools/cookie-convert-v3',
+  path: '/tools/cookie-convert-v3',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsEmailquRoute = ToolsEmailquRouteImport.update({
@@ -162,6 +195,16 @@ const ToolsNfXenRoute = ToolsNfXenRouteImport.update({
   path: '/tools/nf-xen',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsNfxenV2Route = ToolsNfxenV2RouteImport.update({
+  id: '/tools/nfxen-v2',
+  path: '/tools/nfxen-v2',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsSmmV2Route = ToolsSmmV2RouteImport.update({
+  id: '/tools/smm-v2',
+  path: '/tools/smm-v2',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsSuntikXenRoute = ToolsSuntikXenRouteImport.update({
   id: '/tools/suntik-xen',
   path: '/tools/suntik-xen',
@@ -182,9 +225,19 @@ const ApiPublicAiImageRoute = ApiPublicAiImageRouteImport.update({
   path: '/api/public/ai-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAiKeysRoute = ApiPublicAiKeysRouteImport.update({
+  id: '/api/public/ai-keys',
+  path: '/api/public/ai-keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAmXenRoute = ApiPublicAmXenRouteImport.update({
   id: '/api/public/am-xen',
   path: '/api/public/am-xen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicClaudeReffRoute = ApiPublicClaudeReffRouteImport.update({
+  id: '/api/public/claude-reff',
+  path: '/api/public/claude-reff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicDramaRoute = ApiPublicDramaRouteImport.update({
@@ -212,9 +265,19 @@ const ApiPublicNfAutoGenRoute = ApiPublicNfAutoGenRouteImport.update({
   path: '/api/public/nf-auto-gen',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicNfConvertV3Route = ApiPublicNfConvertV3RouteImport.update({
+  id: '/api/public/nf-convert-v3',
+  path: '/api/public/nf-convert-v3',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicNfXenRoute = ApiPublicNfXenRouteImport.update({
   id: '/api/public/nf-xen',
   path: '/api/public/nf-xen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicNfxenV2Route = ApiPublicNfxenV2RouteImport.update({
+  id: '/api/public/nfxen-v2',
+  path: '/api/public/nfxen-v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicPlayBillingRoute = ApiPublicPlayBillingRouteImport.update({
@@ -257,6 +320,11 @@ const ApiPublicTempMailRoute = ApiPublicTempMailRouteImport.update({
   path: '/api/public/temp-mail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ModelsRoute = ApiV1ModelsRouteImport.update({
+  id: '/api/v1/models',
+  path: '/api/v1/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCActionRoute = ApiPublicCActionRouteImport.update({
   id: '/api/public/c/$action',
   path: '/api/public/c/$action',
@@ -280,6 +348,17 @@ const ApiPublicOtaManifestRoute = ApiPublicOtaManifestRouteImport.update({
 const ApiPublicV1SplatRoute = ApiPublicV1SplatRouteImport.update({
   id: '/api/public/v1/$',
   path: '/api/public/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWebhookClaudeLinkRoute =
+  ApiPublicWebhookClaudeLinkRouteImport.update({
+    id: '/api/public/webhook/claude-link',
+    path: '/api/public/webhook/claude-link',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1ChatCompletionsRoute = ApiV1ChatCompletionsRouteImport.update({
+  id: '/api/v1/chat/completions',
+  path: '/api/v1/chat/completions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
@@ -308,24 +387,34 @@ export interface FileRoutesByFullPath {
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
   '/tools/am-xen': typeof ToolsAmXenRoute
+  '/tools/chatgpt-claim': typeof ToolsChatgptClaimRoute
+  '/tools/chatgpt-v2-plus': typeof ToolsChatgptV2PlusRoute
+  '/tools/claude-reff': typeof ToolsClaudeReffRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
+  '/tools/cookie-convert-v3': typeof ToolsCookieConvertV3Route
   '/tools/emailqu': typeof ToolsEmailquRoute
   '/tools/free-nokos': typeof ToolsFreeNokosRoute
   '/tools/nf-auto-gen': typeof ToolsNfAutoGenRoute
   '/tools/nf-converter': typeof ToolsNfConverterRoute
   '/tools/nf-xen': typeof ToolsNfXenRoute
+  '/tools/nfxen-v2': typeof ToolsNfxenV2Route
+  '/tools/smm-v2': typeof ToolsSmmV2Route
   '/tools/suntik-xen': typeof ToolsSuntikXenRoute
   '/tools/temp-mail': typeof ToolsTempMailRoute
   '/support/': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/ai-keys': typeof ApiPublicAiKeysRoute
   '/api/public/am-xen': typeof ApiPublicAmXenRoute
+  '/api/public/claude-reff': typeof ApiPublicClaudeReffRoute
   '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
   '/api/public/jaspay': typeof ApiPublicJaspayRoute
   '/api/public/nf-auto-gen': typeof ApiPublicNfAutoGenRoute
+  '/api/public/nf-convert-v3': typeof ApiPublicNfConvertV3Route
   '/api/public/nf-xen': typeof ApiPublicNfXenRoute
+  '/api/public/nfxen-v2': typeof ApiPublicNfxenV2Route
   '/api/public/play-billing': typeof ApiPublicPlayBillingRoute
   '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/ppob': typeof ApiPublicPpobRoute
@@ -334,11 +423,14 @@ export interface FileRoutesByFullPath {
   '/api/public/suntik-xen': typeof ApiPublicSuntikXenRoute
   '/api/public/support-chat': typeof ApiPublicSupportChatRoute
   '/api/public/temp-mail': typeof ApiPublicTempMailRoute
+  '/api/v1/models': typeof ApiV1ModelsRoute
   '/api/public/c/$action': typeof ApiPublicCActionRoute
   '/api/public/icon/$id': typeof ApiPublicIconIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/ota/manifest': typeof ApiPublicOtaManifestRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
+  '/api/public/webhook/claude-link': typeof ApiPublicWebhookClaudeLinkRoute
+  '/api/v1/chat/completions': typeof ApiV1ChatCompletionsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
@@ -356,24 +448,34 @@ export interface FileRoutesByTo {
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
   '/tools/am-xen': typeof ToolsAmXenRoute
+  '/tools/chatgpt-claim': typeof ToolsChatgptClaimRoute
+  '/tools/chatgpt-v2-plus': typeof ToolsChatgptV2PlusRoute
+  '/tools/claude-reff': typeof ToolsClaudeReffRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
+  '/tools/cookie-convert-v3': typeof ToolsCookieConvertV3Route
   '/tools/emailqu': typeof ToolsEmailquRoute
   '/tools/free-nokos': typeof ToolsFreeNokosRoute
   '/tools/nf-auto-gen': typeof ToolsNfAutoGenRoute
   '/tools/nf-converter': typeof ToolsNfConverterRoute
   '/tools/nf-xen': typeof ToolsNfXenRoute
+  '/tools/nfxen-v2': typeof ToolsNfxenV2Route
+  '/tools/smm-v2': typeof ToolsSmmV2Route
   '/tools/suntik-xen': typeof ToolsSuntikXenRoute
   '/tools/temp-mail': typeof ToolsTempMailRoute
   '/support': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/ai-keys': typeof ApiPublicAiKeysRoute
   '/api/public/am-xen': typeof ApiPublicAmXenRoute
+  '/api/public/claude-reff': typeof ApiPublicClaudeReffRoute
   '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
   '/api/public/jaspay': typeof ApiPublicJaspayRoute
   '/api/public/nf-auto-gen': typeof ApiPublicNfAutoGenRoute
+  '/api/public/nf-convert-v3': typeof ApiPublicNfConvertV3Route
   '/api/public/nf-xen': typeof ApiPublicNfXenRoute
+  '/api/public/nfxen-v2': typeof ApiPublicNfxenV2Route
   '/api/public/play-billing': typeof ApiPublicPlayBillingRoute
   '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/ppob': typeof ApiPublicPpobRoute
@@ -382,11 +484,14 @@ export interface FileRoutesByTo {
   '/api/public/suntik-xen': typeof ApiPublicSuntikXenRoute
   '/api/public/support-chat': typeof ApiPublicSupportChatRoute
   '/api/public/temp-mail': typeof ApiPublicTempMailRoute
+  '/api/v1/models': typeof ApiV1ModelsRoute
   '/api/public/c/$action': typeof ApiPublicCActionRoute
   '/api/public/icon/$id': typeof ApiPublicIconIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/ota/manifest': typeof ApiPublicOtaManifestRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
+  '/api/public/webhook/claude-link': typeof ApiPublicWebhookClaudeLinkRoute
+  '/api/v1/chat/completions': typeof ApiV1ChatCompletionsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
@@ -406,24 +511,34 @@ export interface FileRoutesById {
   '/support/$threadId': typeof SupportThreadIdRoute
   '/tools/ai-image': typeof ToolsAiImageRoute
   '/tools/am-xen': typeof ToolsAmXenRoute
+  '/tools/chatgpt-claim': typeof ToolsChatgptClaimRoute
+  '/tools/chatgpt-v2-plus': typeof ToolsChatgptV2PlusRoute
+  '/tools/claude-reff': typeof ToolsClaudeReffRoute
   '/tools/cookie-convert-v2': typeof ToolsCookieConvertV2Route
+  '/tools/cookie-convert-v3': typeof ToolsCookieConvertV3Route
   '/tools/emailqu': typeof ToolsEmailquRoute
   '/tools/free-nokos': typeof ToolsFreeNokosRoute
   '/tools/nf-auto-gen': typeof ToolsNfAutoGenRoute
   '/tools/nf-converter': typeof ToolsNfConverterRoute
   '/tools/nf-xen': typeof ToolsNfXenRoute
+  '/tools/nfxen-v2': typeof ToolsNfxenV2Route
+  '/tools/smm-v2': typeof ToolsSmmV2Route
   '/tools/suntik-xen': typeof ToolsSuntikXenRoute
   '/tools/temp-mail': typeof ToolsTempMailRoute
   '/support/': typeof SupportIndexRoute
   '/api/admin/method-upload': typeof ApiAdminMethodUploadRoute
   '/api/public/ai-image': typeof ApiPublicAiImageRoute
+  '/api/public/ai-keys': typeof ApiPublicAiKeysRoute
   '/api/public/am-xen': typeof ApiPublicAmXenRoute
+  '/api/public/claude-reff': typeof ApiPublicClaudeReffRoute
   '/api/public/drama': typeof ApiPublicDramaRoute
   '/api/public/emailqu': typeof ApiPublicEmailquRoute
   '/api/public/free-nokos': typeof ApiPublicFreeNokosRoute
   '/api/public/jaspay': typeof ApiPublicJaspayRoute
   '/api/public/nf-auto-gen': typeof ApiPublicNfAutoGenRoute
+  '/api/public/nf-convert-v3': typeof ApiPublicNfConvertV3Route
   '/api/public/nf-xen': typeof ApiPublicNfXenRoute
+  '/api/public/nfxen-v2': typeof ApiPublicNfxenV2Route
   '/api/public/play-billing': typeof ApiPublicPlayBillingRoute
   '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/ppob': typeof ApiPublicPpobRoute
@@ -432,11 +547,14 @@ export interface FileRoutesById {
   '/api/public/suntik-xen': typeof ApiPublicSuntikXenRoute
   '/api/public/support-chat': typeof ApiPublicSupportChatRoute
   '/api/public/temp-mail': typeof ApiPublicTempMailRoute
+  '/api/v1/models': typeof ApiV1ModelsRoute
   '/api/public/c/$action': typeof ApiPublicCActionRoute
   '/api/public/icon/$id': typeof ApiPublicIconIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/ota/manifest': typeof ApiPublicOtaManifestRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
+  '/api/public/webhook/claude-link': typeof ApiPublicWebhookClaudeLinkRoute
+  '/api/v1/chat/completions': typeof ApiV1ChatCompletionsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
@@ -457,24 +575,34 @@ export interface FileRouteTypes {
     | '/support/$threadId'
     | '/tools/ai-image'
     | '/tools/am-xen'
+    | '/tools/chatgpt-claim'
+    | '/tools/chatgpt-v2-plus'
+    | '/tools/claude-reff'
     | '/tools/cookie-convert-v2'
+    | '/tools/cookie-convert-v3'
     | '/tools/emailqu'
     | '/tools/free-nokos'
     | '/tools/nf-auto-gen'
     | '/tools/nf-converter'
     | '/tools/nf-xen'
+    | '/tools/nfxen-v2'
+    | '/tools/smm-v2'
     | '/tools/suntik-xen'
     | '/tools/temp-mail'
     | '/support/'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/ai-keys'
     | '/api/public/am-xen'
+    | '/api/public/claude-reff'
     | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
     | '/api/public/jaspay'
     | '/api/public/nf-auto-gen'
+    | '/api/public/nf-convert-v3'
     | '/api/public/nf-xen'
+    | '/api/public/nfxen-v2'
     | '/api/public/play-billing'
     | '/api/public/play-rtdn'
     | '/api/public/ppob'
@@ -483,11 +611,14 @@ export interface FileRouteTypes {
     | '/api/public/suntik-xen'
     | '/api/public/support-chat'
     | '/api/public/temp-mail'
+    | '/api/v1/models'
     | '/api/public/c/$action'
     | '/api/public/icon/$id'
     | '/api/public/media/$'
     | '/api/public/ota/manifest'
     | '/api/public/v1/$'
+    | '/api/public/webhook/claude-link'
+    | '/api/v1/chat/completions'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -505,24 +636,34 @@ export interface FileRouteTypes {
     | '/support/$threadId'
     | '/tools/ai-image'
     | '/tools/am-xen'
+    | '/tools/chatgpt-claim'
+    | '/tools/chatgpt-v2-plus'
+    | '/tools/claude-reff'
     | '/tools/cookie-convert-v2'
+    | '/tools/cookie-convert-v3'
     | '/tools/emailqu'
     | '/tools/free-nokos'
     | '/tools/nf-auto-gen'
     | '/tools/nf-converter'
     | '/tools/nf-xen'
+    | '/tools/nfxen-v2'
+    | '/tools/smm-v2'
     | '/tools/suntik-xen'
     | '/tools/temp-mail'
     | '/support'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/ai-keys'
     | '/api/public/am-xen'
+    | '/api/public/claude-reff'
     | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
     | '/api/public/jaspay'
     | '/api/public/nf-auto-gen'
+    | '/api/public/nf-convert-v3'
     | '/api/public/nf-xen'
+    | '/api/public/nfxen-v2'
     | '/api/public/play-billing'
     | '/api/public/play-rtdn'
     | '/api/public/ppob'
@@ -531,11 +672,14 @@ export interface FileRouteTypes {
     | '/api/public/suntik-xen'
     | '/api/public/support-chat'
     | '/api/public/temp-mail'
+    | '/api/v1/models'
     | '/api/public/c/$action'
     | '/api/public/icon/$id'
     | '/api/public/media/$'
     | '/api/public/ota/manifest'
     | '/api/public/v1/$'
+    | '/api/public/webhook/claude-link'
+    | '/api/v1/chat/completions'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
   id:
@@ -554,24 +698,34 @@ export interface FileRouteTypes {
     | '/support/$threadId'
     | '/tools/ai-image'
     | '/tools/am-xen'
+    | '/tools/chatgpt-claim'
+    | '/tools/chatgpt-v2-plus'
+    | '/tools/claude-reff'
     | '/tools/cookie-convert-v2'
+    | '/tools/cookie-convert-v3'
     | '/tools/emailqu'
     | '/tools/free-nokos'
     | '/tools/nf-auto-gen'
     | '/tools/nf-converter'
     | '/tools/nf-xen'
+    | '/tools/nfxen-v2'
+    | '/tools/smm-v2'
     | '/tools/suntik-xen'
     | '/tools/temp-mail'
     | '/support/'
     | '/api/admin/method-upload'
     | '/api/public/ai-image'
+    | '/api/public/ai-keys'
     | '/api/public/am-xen'
+    | '/api/public/claude-reff'
     | '/api/public/drama'
     | '/api/public/emailqu'
     | '/api/public/free-nokos'
     | '/api/public/jaspay'
     | '/api/public/nf-auto-gen'
+    | '/api/public/nf-convert-v3'
     | '/api/public/nf-xen'
+    | '/api/public/nfxen-v2'
     | '/api/public/play-billing'
     | '/api/public/play-rtdn'
     | '/api/public/ppob'
@@ -580,11 +734,14 @@ export interface FileRouteTypes {
     | '/api/public/suntik-xen'
     | '/api/public/support-chat'
     | '/api/public/temp-mail'
+    | '/api/v1/models'
     | '/api/public/c/$action'
     | '/api/public/icon/$id'
     | '/api/public/media/$'
     | '/api/public/ota/manifest'
     | '/api/public/v1/$'
+    | '/api/public/webhook/claude-link'
+    | '/api/v1/chat/completions'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
   fileRoutesById: FileRoutesById
@@ -603,23 +760,33 @@ export interface RootRouteChildren {
   GiftCodeRoute: typeof GiftCodeRoute
   ToolsAiImageRoute: typeof ToolsAiImageRoute
   ToolsAmXenRoute: typeof ToolsAmXenRoute
+  ToolsChatgptClaimRoute: typeof ToolsChatgptClaimRoute
+  ToolsChatgptV2PlusRoute: typeof ToolsChatgptV2PlusRoute
+  ToolsClaudeReffRoute: typeof ToolsClaudeReffRoute
   ToolsCookieConvertV2Route: typeof ToolsCookieConvertV2Route
+  ToolsCookieConvertV3Route: typeof ToolsCookieConvertV3Route
   ToolsEmailquRoute: typeof ToolsEmailquRoute
   ToolsFreeNokosRoute: typeof ToolsFreeNokosRoute
   ToolsNfAutoGenRoute: typeof ToolsNfAutoGenRoute
   ToolsNfConverterRoute: typeof ToolsNfConverterRoute
   ToolsNfXenRoute: typeof ToolsNfXenRoute
+  ToolsNfxenV2Route: typeof ToolsNfxenV2Route
+  ToolsSmmV2Route: typeof ToolsSmmV2Route
   ToolsSuntikXenRoute: typeof ToolsSuntikXenRoute
   ToolsTempMailRoute: typeof ToolsTempMailRoute
   ApiAdminMethodUploadRoute: typeof ApiAdminMethodUploadRoute
   ApiPublicAiImageRoute: typeof ApiPublicAiImageRoute
+  ApiPublicAiKeysRoute: typeof ApiPublicAiKeysRoute
   ApiPublicAmXenRoute: typeof ApiPublicAmXenRoute
+  ApiPublicClaudeReffRoute: typeof ApiPublicClaudeReffRoute
   ApiPublicDramaRoute: typeof ApiPublicDramaRoute
   ApiPublicEmailquRoute: typeof ApiPublicEmailquRoute
   ApiPublicFreeNokosRoute: typeof ApiPublicFreeNokosRoute
   ApiPublicJaspayRoute: typeof ApiPublicJaspayRoute
   ApiPublicNfAutoGenRoute: typeof ApiPublicNfAutoGenRoute
+  ApiPublicNfConvertV3Route: typeof ApiPublicNfConvertV3Route
   ApiPublicNfXenRoute: typeof ApiPublicNfXenRoute
+  ApiPublicNfxenV2Route: typeof ApiPublicNfxenV2Route
   ApiPublicPlayBillingRoute: typeof ApiPublicPlayBillingRoute
   ApiPublicPlayRtdnRoute: typeof ApiPublicPlayRtdnRoute
   ApiPublicPpobRoute: typeof ApiPublicPpobRoute
@@ -628,11 +795,14 @@ export interface RootRouteChildren {
   ApiPublicSuntikXenRoute: typeof ApiPublicSuntikXenRoute
   ApiPublicSupportChatRoute: typeof ApiPublicSupportChatRoute
   ApiPublicTempMailRoute: typeof ApiPublicTempMailRoute
+  ApiV1ModelsRoute: typeof ApiV1ModelsRoute
   ApiPublicCActionRoute: typeof ApiPublicCActionRoute
   ApiPublicIconIdRoute: typeof ApiPublicIconIdRoute
   ApiPublicMediaSplatRoute: typeof ApiPublicMediaSplatRoute
   ApiPublicOtaManifestRoute: typeof ApiPublicOtaManifestRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
+  ApiPublicWebhookClaudeLinkRoute: typeof ApiPublicWebhookClaudeLinkRoute
+  ApiV1ChatCompletionsRoute: typeof ApiV1ChatCompletionsRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
 }
@@ -744,11 +914,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsAmXenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/chatgpt-claim': {
+      id: '/tools/chatgpt-claim'
+      path: '/tools/chatgpt-claim'
+      fullPath: '/tools/chatgpt-claim'
+      preLoaderRoute: typeof ToolsChatgptClaimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/chatgpt-v2-plus': {
+      id: '/tools/chatgpt-v2-plus'
+      path: '/tools/chatgpt-v2-plus'
+      fullPath: '/tools/chatgpt-v2-plus'
+      preLoaderRoute: typeof ToolsChatgptV2PlusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/claude-reff': {
+      id: '/tools/claude-reff'
+      path: '/tools/claude-reff'
+      fullPath: '/tools/claude-reff'
+      preLoaderRoute: typeof ToolsClaudeReffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/cookie-convert-v2': {
       id: '/tools/cookie-convert-v2'
       path: '/tools/cookie-convert-v2'
       fullPath: '/tools/cookie-convert-v2'
       preLoaderRoute: typeof ToolsCookieConvertV2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/cookie-convert-v3': {
+      id: '/tools/cookie-convert-v3'
+      path: '/tools/cookie-convert-v3'
+      fullPath: '/tools/cookie-convert-v3'
+      preLoaderRoute: typeof ToolsCookieConvertV3RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/emailqu': {
@@ -786,6 +984,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsNfXenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/nfxen-v2': {
+      id: '/tools/nfxen-v2'
+      path: '/tools/nfxen-v2'
+      fullPath: '/tools/nfxen-v2'
+      preLoaderRoute: typeof ToolsNfxenV2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/smm-v2': {
+      id: '/tools/smm-v2'
+      path: '/tools/smm-v2'
+      fullPath: '/tools/smm-v2'
+      preLoaderRoute: typeof ToolsSmmV2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/suntik-xen': {
       id: '/tools/suntik-xen'
       path: '/tools/suntik-xen'
@@ -814,11 +1026,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAiImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ai-keys': {
+      id: '/api/public/ai-keys'
+      path: '/api/public/ai-keys'
+      fullPath: '/api/public/ai-keys'
+      preLoaderRoute: typeof ApiPublicAiKeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/am-xen': {
       id: '/api/public/am-xen'
       path: '/api/public/am-xen'
       fullPath: '/api/public/am-xen'
       preLoaderRoute: typeof ApiPublicAmXenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/claude-reff': {
+      id: '/api/public/claude-reff'
+      path: '/api/public/claude-reff'
+      fullPath: '/api/public/claude-reff'
+      preLoaderRoute: typeof ApiPublicClaudeReffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/drama': {
@@ -856,11 +1082,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicNfAutoGenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/nf-convert-v3': {
+      id: '/api/public/nf-convert-v3'
+      path: '/api/public/nf-convert-v3'
+      fullPath: '/api/public/nf-convert-v3'
+      preLoaderRoute: typeof ApiPublicNfConvertV3RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/nf-xen': {
       id: '/api/public/nf-xen'
       path: '/api/public/nf-xen'
       fullPath: '/api/public/nf-xen'
       preLoaderRoute: typeof ApiPublicNfXenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/nfxen-v2': {
+      id: '/api/public/nfxen-v2'
+      path: '/api/public/nfxen-v2'
+      fullPath: '/api/public/nfxen-v2'
+      preLoaderRoute: typeof ApiPublicNfxenV2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/play-billing': {
@@ -919,6 +1159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTempMailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/models': {
+      id: '/api/v1/models'
+      path: '/api/v1/models'
+      fullPath: '/api/v1/models'
+      preLoaderRoute: typeof ApiV1ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/c/$action': {
       id: '/api/public/c/$action'
       path: '/api/public/c/$action'
@@ -952,6 +1199,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/$'
       fullPath: '/api/public/v1/$'
       preLoaderRoute: typeof ApiPublicV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhook/claude-link': {
+      id: '/api/public/webhook/claude-link'
+      path: '/api/public/webhook/claude-link'
+      fullPath: '/api/public/webhook/claude-link'
+      preLoaderRoute: typeof ApiPublicWebhookClaudeLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/chat/completions': {
+      id: '/api/v1/chat/completions'
+      path: '/api/v1/chat/completions'
+      fullPath: '/api/v1/chat/completions'
+      preLoaderRoute: typeof ApiV1ChatCompletionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/auth/preview': {
@@ -998,23 +1259,33 @@ const rootRouteChildren: RootRouteChildren = {
   GiftCodeRoute: GiftCodeRoute,
   ToolsAiImageRoute: ToolsAiImageRoute,
   ToolsAmXenRoute: ToolsAmXenRoute,
+  ToolsChatgptClaimRoute: ToolsChatgptClaimRoute,
+  ToolsChatgptV2PlusRoute: ToolsChatgptV2PlusRoute,
+  ToolsClaudeReffRoute: ToolsClaudeReffRoute,
   ToolsCookieConvertV2Route: ToolsCookieConvertV2Route,
+  ToolsCookieConvertV3Route: ToolsCookieConvertV3Route,
   ToolsEmailquRoute: ToolsEmailquRoute,
   ToolsFreeNokosRoute: ToolsFreeNokosRoute,
   ToolsNfAutoGenRoute: ToolsNfAutoGenRoute,
   ToolsNfConverterRoute: ToolsNfConverterRoute,
   ToolsNfXenRoute: ToolsNfXenRoute,
+  ToolsNfxenV2Route: ToolsNfxenV2Route,
+  ToolsSmmV2Route: ToolsSmmV2Route,
   ToolsSuntikXenRoute: ToolsSuntikXenRoute,
   ToolsTempMailRoute: ToolsTempMailRoute,
   ApiAdminMethodUploadRoute: ApiAdminMethodUploadRoute,
   ApiPublicAiImageRoute: ApiPublicAiImageRoute,
+  ApiPublicAiKeysRoute: ApiPublicAiKeysRoute,
   ApiPublicAmXenRoute: ApiPublicAmXenRoute,
+  ApiPublicClaudeReffRoute: ApiPublicClaudeReffRoute,
   ApiPublicDramaRoute: ApiPublicDramaRoute,
   ApiPublicEmailquRoute: ApiPublicEmailquRoute,
   ApiPublicFreeNokosRoute: ApiPublicFreeNokosRoute,
   ApiPublicJaspayRoute: ApiPublicJaspayRoute,
   ApiPublicNfAutoGenRoute: ApiPublicNfAutoGenRoute,
+  ApiPublicNfConvertV3Route: ApiPublicNfConvertV3Route,
   ApiPublicNfXenRoute: ApiPublicNfXenRoute,
+  ApiPublicNfxenV2Route: ApiPublicNfxenV2Route,
   ApiPublicPlayBillingRoute: ApiPublicPlayBillingRoute,
   ApiPublicPlayRtdnRoute: ApiPublicPlayRtdnRoute,
   ApiPublicPpobRoute: ApiPublicPpobRoute,
@@ -1023,11 +1294,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSuntikXenRoute: ApiPublicSuntikXenRoute,
   ApiPublicSupportChatRoute: ApiPublicSupportChatRoute,
   ApiPublicTempMailRoute: ApiPublicTempMailRoute,
+  ApiV1ModelsRoute: ApiV1ModelsRoute,
   ApiPublicCActionRoute: ApiPublicCActionRoute,
   ApiPublicIconIdRoute: ApiPublicIconIdRoute,
   ApiPublicMediaSplatRoute: ApiPublicMediaSplatRoute,
   ApiPublicOtaManifestRoute: ApiPublicOtaManifestRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
+  ApiPublicWebhookClaudeLinkRoute: ApiPublicWebhookClaudeLinkRoute,
+  ApiV1ChatCompletionsRoute: ApiV1ChatCompletionsRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
 }

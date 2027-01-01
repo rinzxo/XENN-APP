@@ -194,6 +194,24 @@ const AUTO_CATALOG_TOOLS: CatalogCardItem[] = [
     stock_count: 1,
     in_stock: true,
   },
+  {
+    id: 'auto-chatgpt-v2-plus',
+    isAutoTool: true,
+    allowFree: false,
+    hideKey: 'chatgpt_v2_plus',
+    toolKey: 'chatgpt-v2-plus',
+    toolTitle: 'ChatGPT V2 Plus',
+    name: 'ChatGPT V2 Plus',
+    description: 'Klaim promo ChatGPT Plus 1 bulan gratis (akun baru · Google Pay/VCC).',
+    package_label: 'Claim Promo · ChatGPT Plus',
+    duration_label: '1 Bulan Gratis',
+    logo_url: '/logos/apps/chatgpt.svg',
+    accent_color: '#10A37F',
+    price: 0,
+    display_order: 0,
+    stock_count: 1,
+    in_stock: true,
+  },
 ];
 
 export default function HomeScreen() {
@@ -292,6 +310,10 @@ export default function HomeScreen() {
       }
       if (item.toolKey === 'chatgpt-claim') {
         router.push('/tool-chatgpt-claim' as never);
+        return;
+      }
+      if (item.toolKey === 'chatgpt-v2-plus') {
+        router.push('/tool-chatgpt-v2-plus' as never);
         return;
       }
       if (item.toolKey === 'nfxen-v2') {
